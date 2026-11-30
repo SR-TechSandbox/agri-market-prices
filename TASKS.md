@@ -21,10 +21,10 @@ Execute one milestone at a time. Verify each milestone works before moving to th
 - [x] **Verify:** Test with `563116` (pincode without APMC -> resolves closest APMC) and a commodity drilldown via `/docs`.
 
 ## Milestone 4: React Dashboard UI
-- [ ] Build the Pincode + District/APMC cascading selector.
-- [ ] Build the 2-column dashboard (previous day prices + right-side clickable commodity list).
-- [ ] Build the commodity drilldown (nearest-to-farthest APMC table + right-side highest/lowest price cards).
-- [ ] **Verify:** End-to-end flow in browser against live FastAPI backend.
+- [x] Build the Pincode + District/APMC cascading selector.
+- [x] Build the 2-column dashboard (previous day prices + right-side clickable commodity list).
+- [x] Build the commodity drilldown (nearest-to-farthest APMC table + right-side highest/lowest price cards).
+- [x] **Verify:** End-to-end flow in browser against live FastAPI backend.
 
 ## Milestone 5: Voice Assistant & Gemini AI Agent
 - [ ] Implement `POST /api/agent/query` with Gemini API (`google-genai`) and the 4 typed DB tools returning `{ language, summary_text, display_type, data }`.
