@@ -2,7 +2,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import text
 from app.models import KarnatakaPincode, APMCMarket
 
-def resolve_pincode_to_apmc(db: Session, pincode: str):
+def resolve_pincode_to_apmc(db: Session, pincode: str, pincode_cache: dict = None):
     # 1. Check if an APMC exists with this exact pincode
     apmc = db.query(APMCMarket).filter(APMCMarket.pincode == pincode).first()
     if apmc:
@@ -16,9 +16,18 @@ def resolve_pincode_to_apmc(db: Session, pincode: str):
             "distance_km": 0.0
         }
     
-    # 2. Find pincode geometry
-    pin = db.query(KarnatakaPincode).filter(KarnatakaPincode.pincode == pincode).first()
-    if not pin:
+    lat, lon = None, None
+    if pincode_cache and pincode in pincode_cache:
+        lat = pincode_cache[pincode]["latitude"]
+        lon = pincode_cache[pincode]["longitude"]
+    else:
+        # 2. Find pincode geometry
+        pin = db.query(KarnatakaPincode).filter(KarnatakaPincode.pincode == pincode).first()
+        if pin:
+            lat = pin.latitude
+            lon = pin.longitude
+
+    if lat is None or lon is None:
         return None
 
     # 3. Use PostGIS KNN (<->) to find nearest APMC
@@ -29,7 +38,7 @@ def resolve_pincode_to_apmc(db: Session, pincode: str):
         ORDER BY geom <-> ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)
         LIMIT 1;
     """)
-    res = db.execute(query, {"lon": pin.longitude, "lat": pin.latitude}).fetchone()
+    res = db.execute(query, {"lon": lon, "lat": lat}).fetchone()
     if res:
         return {
             "market_id": res[0],

@@ -1,0 +1,73 @@
+from typing import List, Optional
+from pydantic import BaseModel, Field
+
+class MarketSchema(BaseModel):
+    market_id: int
+    market_name: str
+    district_name: str
+    pincode: Optional[str] = None
+    apmc_address: Optional[str] = None
+    latitude: float
+    longitude: float
+
+    class Config:
+        from_attributes = True
+
+class MandiPriceSchema(BaseModel):
+    id: int
+    arrival_date: str
+    state: str
+    district: str
+    market_name: str
+    market_id: Optional[int] = None
+    commodity: str
+    variety: Optional[str] = None
+    grade: Optional[str] = None
+    min_price: Optional[float] = None
+    max_price: Optional[float] = None
+    modal_price: Optional[float] = None
+
+    class Config:
+        from_attributes = True
+
+class ResolvedMarketSchema(BaseModel):
+    market_id: int
+    market_name: str
+    district_name: str
+    pincode: Optional[str] = None
+    latitude: float
+    longitude: float
+    distance_km: float
+
+class DashboardResponse(BaseModel):
+    resolved_market: ResolvedMarketSchema
+    arrival_date: str
+    prices: List[MandiPriceSchema]
+    available_commodities: List[str]
+
+class PriceComparisonItem(BaseModel):
+    market_id: Optional[int] = None
+    market_name: str
+    district_name: str
+    distance_km: float
+    commodity: str
+    variety: Optional[str] = None
+    grade: Optional[str] = None
+    min_price: Optional[float] = None
+    max_price: Optional[float] = None
+    modal_price: Optional[float] = None
+    arrival_date: str
+
+class HighLowPriceRecord(BaseModel):
+    market_name: str
+    district_name: str
+    price: float
+    arrival_date: str
+    variety: Optional[str] = None
+
+class CommodityComparisonResponse(BaseModel):
+    commodity: str
+    pincode: str
+    prices: List[PriceComparisonItem]
+    highest_price: Optional[HighLowPriceRecord] = None
+    lowest_price: Optional[HighLowPriceRecord] = None

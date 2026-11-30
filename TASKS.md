@@ -16,9 +16,9 @@ Execute one milestone at a time. Verify each milestone works before moving to th
 - [x] **Verify:** Trigger a single-day fetch and confirm `mandi_prices` upsert + `ingestion_state` update.
 
 ## Milestone 3: Core Dashboard & Geospatial REST APIs
-- [ ] Implement `/api/districts`, `/api/markets`, `/api/dashboard`, and `/api/commodity-comparison`.
-- [ ] Cache `karnataka_pincodes` in memory on FastAPI startup with PostGIS fallback.
-- [ ] **Verify:** Test with `563116` (pincode without APMC -> resolves closest APMC) and a commodity drilldown via `/docs`.
+- [x] Implement `/api/districts`, `/api/markets`, `/api/dashboard`, and `/api/commodity-comparison`.
+- [x] Cache `karnataka_pincodes` in memory on FastAPI startup with PostGIS fallback.
+- [x] **Verify:** Test with `563116` (pincode without APMC -> resolves closest APMC) and a commodity drilldown via `/docs`.
 
 ## Milestone 4: React Dashboard UI
 - [ ] Build the Pincode + District/APMC cascading selector.

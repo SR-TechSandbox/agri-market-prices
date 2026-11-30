@@ -1,5 +1,8 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from app.database import SessionLocal
+from app.models import KarnatakaPincode
+from app.routers import api
 
 app = FastAPI(
     title="Karnataka APMC Mandi Price & Voice Analytics Platform",
@@ -14,13 +17,30 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+@app.on_event("startup")
+def startup_event():
+    app.state.pincode_cache = {}
+    db = SessionLocal()
+    try:
+        pincodes = db.query(KarnatakaPincode).all()
+        for p in pincodes:
+            app.state.pincode_cache[p.pincode] = {
+                "office_name": p.office_name,
+                "district": p.district,
+                "latitude": p.latitude,
+                "longitude": p.longitude
+            }
+        print(f"Startup: Loaded {len(pincodes)} Karnataka pincodes into memory cache.")
+    except Exception as e:
+        print(f"Startup error loading pincode cache: {e}")
+    finally:
+        db.close()
+
+app.include_router(api.router)
+
 @app.get("/")
 def read_root():
     return {
         "status": "healthy",
         "message": "Karnataka APMC Mandi Price API is running."
     }
-
-@app.get("/api/health")
-def health_check():
-    return {"status": "ok"}
