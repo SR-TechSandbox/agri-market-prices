@@ -1,4 +1,4 @@
-import { DashboardResponse, CommodityComparisonResponse, Market } from '../types';
+import { DashboardResponse, CommodityComparisonResponse, Market, AgentQueryResponse } from '../types';
 
 const API_BASE = '/api';
 
@@ -41,3 +41,31 @@ export async function fetchCommodityComparison(commodity: string, pincode: strin
   }
   return res.json();
 }
+
+export async function sendAgentQuery(query: string, language: string, userPincode: string, history?: { role: 'user' | 'model'; text: string }[]): Promise<AgentQueryResponse> {
+  const res = await fetch(`${API_BASE}/agent/query`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ query, language, user_pincode: userPincode, history: history || [] })
+  });
+  if (!res.ok) {
+    const errData = await res.json().catch(() => ({}));
+    throw new Error(errData.detail || 'Failed to process voice/agent query');
+  }
+  return res.json();
+}
+
+export async function transcribeAudio(audioBlob: Blob): Promise<{ transcript: string; language: string }> {
+  const formData = new FormData();
+  formData.append('file', audioBlob, 'recording.webm');
+  const res = await fetch(`${API_BASE}/agent/transcribe`, {
+    method: 'POST',
+    body: formData
+  });
+  if (!res.ok) {
+    const errData = await res.json().catch(() => ({}));
+    throw new Error(errData.detail || 'Failed to transcribe audio');
+  }
+  return res.json();
+}
+

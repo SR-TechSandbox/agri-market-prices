@@ -27,6 +27,6 @@ Execute one milestone at a time. Verify each milestone works before moving to th
 - [x] **Verify:** End-to-end flow in browser against live FastAPI backend.
 
 ## Milestone 5: Voice Assistant & Gemini AI Agent
-- [ ] Implement `POST /api/agent/query` with Gemini API (`google-genai`) and the 4 typed DB tools returning `{ language, summary_text, display_type, data }`.
-- [ ] Build the React Voice Assistant with Web Speech API (`en-IN`, `kn-IN`, `te-IN`), the **Confirm / Edit / Re-record** gate, and dynamic Recharts/table/range-card rendering.
-- [ ] **Verify:** Test all 3 target queries (Tomato 7-day by pincode `563116`, Jasmine vs 3 nearby markets, Apple 2-month range vs pincode) in English, Kannada, and Telugu.
+- [x] Implement `POST /api/agent/query` with Gemini API (`google-genai`) and the 4 typed DB tools returning `{ language, summary_text, display_type, data }`.
+- [x] Build the React Voice Assistant with Web Speech API (`en-IN`, `kn-IN`, `te-IN`), the **Confirm / Edit / Re-record** gate, and dynamic Recharts/table/range-card rendering.
+- [x] **Verify:** Test all 3 target queries (Tomato 7-day by pincode `563116`, Jasmine vs 3 nearby markets, Apple 2-month range vs pincode) in English, Kannada, and Telugu.

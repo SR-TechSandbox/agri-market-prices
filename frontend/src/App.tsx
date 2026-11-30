@@ -3,6 +3,7 @@ import { Navbar } from './components/Navbar';
 import { LocationSelector } from './components/LocationSelector';
 import { MarketDashboard } from './components/MarketDashboard';
 import { CommodityComparisonView } from './components/CommodityComparisonView';
+import { VoiceAssistantPanel } from './components/VoiceAssistantPanel';
 import { fetchDashboard, fetchCommodityComparison } from './services/api';
 import { DashboardResponse, CommodityComparisonResponse } from './types';
 import { AlertCircle, Loader2 } from 'lucide-react';
@@ -68,6 +69,8 @@ export default function App() {
     setComparisonData(null);
   };
 
+  const currentPinForAgent = dashboardData?.resolved_market?.pincode || pincode;
+
   return (
     <div className="min-h-screen bg-gray-50 flex flex-col font-sans text-gray-900">
       <Navbar />
@@ -79,6 +82,8 @@ export default function App() {
           currentPincode={pincode}
           currentMarketId={marketId}
         />
+
+        <VoiceAssistantPanel userPincode={currentPinForAgent} />
 
         {error && (
           <div className="bg-red-50 border border-red-200 rounded-xl p-4 mb-6 flex items-center gap-3 text-red-800">
@@ -114,3 +119,4 @@ export default function App() {
     </div>
   );
 }
+

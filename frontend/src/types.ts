@@ -69,3 +69,18 @@ export interface CommodityComparisonResponse {
   highest_price?: HighLowPriceRecord;
   lowest_price?: HighLowPriceRecord;
 }
+
+export interface AgentQueryRequest {
+  query: string;
+  language: string;
+  user_pincode: string;
+  history?: Array<{ role: string; text: string }>;
+}
+
+export interface AgentQueryResponse {
+  language: string;
+  summary_text: string;
+  display_type: 'line_chart' | 'comparison_table' | 'range_card';
+  data: any;
+}
+

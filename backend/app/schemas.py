@@ -1,4 +1,4 @@
-from typing import List, Optional
+from typing import Any, Dict, List, Optional
 from pydantic import BaseModel, Field
 
 class MarketSchema(BaseModel):
@@ -71,3 +71,16 @@ class CommodityComparisonResponse(BaseModel):
     prices: List[PriceComparisonItem]
     highest_price: Optional[HighLowPriceRecord] = None
     lowest_price: Optional[HighLowPriceRecord] = None
+
+class AgentQueryRequest(BaseModel):
+    query: str
+    language: Optional[str] = "en"
+    user_pincode: Optional[str] = "563116"
+    history: Optional[List[Dict[str, Any]]] = Field(default_factory=list)
+
+class AgentQueryResponse(BaseModel):
+    language: str
+    summary_text: str
+    display_type: str
+    data: dict
+

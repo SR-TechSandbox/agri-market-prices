@@ -1,6 +1,6 @@
 from typing import List, Optional
 from datetime import date, datetime, timedelta
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, File, UploadFile
 from sqlalchemy.orm import Session
 from sqlalchemy import func, text
 
@@ -13,9 +13,12 @@ from app.schemas import (
     ResolvedMarketSchema,
     PriceComparisonItem,
     HighLowPriceRecord,
-    CommodityComparisonResponse
+    CommodityComparisonResponse,
+    AgentQueryRequest,
+    AgentQueryResponse
 )
 from app.services.geo import resolve_pincode_to_apmc
+from app.services.agent import run_agent_query, transcribe_audio
 
 router = APIRouter(prefix="/api", tags=["API"])
 
@@ -289,3 +292,25 @@ def get_commodity_comparison(
         "highest_price": highest_record,
         "lowest_price": lowest_record
     }
+
+@router.post("/agent/query", response_model=AgentQueryResponse)
+def post_agent_query(payload: AgentQueryRequest):
+    """
+    Process natural language voice/text queries via Gemini AI agent using PostGIS DB tools.
+    """
+    result = run_agent_query(
+        query_text=payload.query,
+        language=payload.language or "en",
+        user_pincode=payload.user_pincode or "563116",
+        history=payload.history or []
+    )
+    return result
+
+@router.post("/agent/transcribe")
+async def transcribe_audio_endpoint(file: UploadFile = File(...)):
+    """
+    Transcribe audio upload using agent audio transcription service.
+    """
+    audio_bytes = await file.read()
+    return transcribe_audio(audio_bytes, file.content_type or "audio/webm")
+
