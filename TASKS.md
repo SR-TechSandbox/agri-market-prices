@@ -3,11 +3,11 @@
 Execute one milestone at a time. Verify each milestone works before moving to the next.
 
 ## Milestone 1: Project Skeleton, Docker & PostGIS Schema
-- [ ] Add MIT `LICENSE`, `.gitignore` (ignore `.env`, `*.pyc`, `node_modules`), `.env.example`, and `README.md` with data attributions.
-- [ ] Create `docker-compose.yml` with `db` (PostGIS 16), `backend` (FastAPI), `worker` (APScheduler), and `frontend` (Vite/React).
-- [ ] Set up FastAPI + SQLAlchemy + Alembic migrations for `apmc_markets`, `karnataka_pincodes`, `mandi_prices`, and `ingestion_state`.
-- [ ] Build idempotent CLI seed scripts to load `data/karnataka_apmc_geocoded_v3.csv`, `data/karnataka_mandi.csv`, and Karnataka pincodes.
-- [ ] **Verify:** `docker compose up -d db`, run migrations & seeders, confirm row counts and a sample PostGIS nearest-APMC query.
+- [x] Add MIT `LICENSE`, `.gitignore` (ignore `.env`, `*.pyc`, `node_modules`), `.env.example`, and `README.md` with data attributions.
+- [x] Create `docker-compose.yml` with `db` (PostGIS 16), `backend` (FastAPI), `worker` (APScheduler), and `frontend` (Vite/React).
+- [x] Set up FastAPI + SQLAlchemy + Alembic migrations for `apmc_markets`, `karnataka_pincodes`, `mandi_prices`, and `ingestion_state`.
+- [x] Build idempotent CLI seed scripts to load `data/karnataka_apmc_geocoded_v3.csv`, `data/karnataka_mandi.csv`, and Karnataka pincodes.
+- [x] **Verify:** `docker compose up -d db`, run migrations & seeders, confirm row counts and a sample PostGIS nearest-APMC query.
 
 ## Milestone 2: Stateful Daily Ingestion Worker
 - [x] Port `mandi_fetch.py` into `backend/app/services/ingestion.py` using `DATA_GOV_API_KEY` from `.env`.
