@@ -6,6 +6,7 @@ export default defineConfig({
   server: {
     host: true,
     port: 5173,
+    allowedHosts: ['kar-agri-prices.duckdns.org'],
     proxy: {
       '/api': {
         target: 'http://backend:8000',
