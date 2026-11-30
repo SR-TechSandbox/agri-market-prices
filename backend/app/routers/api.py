@@ -314,3 +314,55 @@ async def transcribe_audio_endpoint(file: UploadFile = File(...)):
     audio_bytes = await file.read()
     return transcribe_audio(audio_bytes, file.content_type or "audio/webm")
 
+
+from pydantic import BaseModel
+
+def ensure_metrics_tables(db: Session):
+    db.execute(text(
+        "CREATE TABLE IF NOT EXISTS site_metrics (key TEXT PRIMARY KEY, value BIGINT NOT NULL DEFAULT 0)"
+    ))
+    db.execute(text(
+        "CREATE TABLE IF NOT EXISTS site_visitors (visitor_id TEXT PRIMARY KEY, first_seen TIMESTAMP DEFAULT NOW())"
+    ))
+    db.execute(text(
+        "INSERT INTO site_metrics (key, value) VALUES ('page_hits', 0) ON CONFLICT DO NOTHING"
+    ))
+    db.execute(text(
+        "INSERT INTO site_metrics (key, value) VALUES ('requests_served', 0) ON CONFLICT DO NOTHING"
+    ))
+    db.commit()
+
+class VisitorRequest(BaseModel):
+    visitor_id: str
+
+@router.post("/metrics/visit")
+def post_metrics_visit(payload: VisitorRequest, db: Session = Depends(get_db)):
+    ensure_metrics_tables(db)
+    db.execute(text("UPDATE site_metrics SET value = value + 1 WHERE key = 'page_hits'"))
+    db.execute(text("INSERT INTO site_visitors (visitor_id) VALUES (:visitor_id) ON CONFLICT DO NOTHING"), {"visitor_id": payload.visitor_id})
+    db.commit()
+
+    page_hits = db.execute(text("SELECT value FROM site_metrics WHERE key = 'page_hits'")).scalar()
+    requests_served = db.execute(text("SELECT value FROM site_metrics WHERE key = 'requests_served'")).scalar()
+    unique_visitors = db.execute(text("SELECT COUNT(*) FROM site_visitors")).scalar()
+
+    return {
+        "page_hits": int(page_hits) if page_hits is not None else 0,
+        "requests_served": int(requests_served) if requests_served is not None else 0,
+        "unique_visitors": int(unique_visitors) if unique_visitors is not None else 0
+    }
+
+@router.get("/metrics")
+def get_metrics(db: Session = Depends(get_db)):
+    ensure_metrics_tables(db)
+
+    page_hits = db.execute(text("SELECT value FROM site_metrics WHERE key = 'page_hits'")).scalar()
+    requests_served = db.execute(text("SELECT value FROM site_metrics WHERE key = 'requests_served'")).scalar()
+    unique_visitors = db.execute(text("SELECT COUNT(*) FROM site_visitors")).scalar()
+
+    return {
+        "page_hits": int(page_hits) if page_hits is not None else 0,
+        "requests_served": int(requests_served) if requests_served is not None else 0,
+        "unique_visitors": int(unique_visitors) if unique_visitors is not None else 0
+    }
+

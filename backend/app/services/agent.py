@@ -325,16 +325,55 @@ Respond ONLY with a valid JSON object (no markdown fences or extra text) contain
         )
     )
 
+    tool_map = {
+        "get_nearest_apmcs": get_nearest_apmcs,
+        "get_commodity_prices": get_commodity_prices,
+        "get_price_range_and_comparison": get_price_range_and_comparison,
+        "list_available_commodities": list_available_commodities,
+    }
+
     try:
-        response = client.models.generate_content(
-            model=model_name,
-            contents=contents,
-            config=types.GenerateContentConfig(
-                system_instruction=system_instruction,
-                tools=tools_list,
-                temperature=0.2,
-            ),
-        )
+        for _ in range(5):
+            response = client.models.generate_content(
+                model=model_name,
+                contents=contents,
+                config=types.GenerateContentConfig(
+                    system_instruction=system_instruction,
+                    tools=tools_list,
+                    temperature=0.2,
+                ),
+            )
+
+            if response.function_calls:
+                if response.candidates and response.candidates[0].content:
+                    contents.append(response.candidates[0].content)
+
+                response_parts = []
+                for fc in response.function_calls:
+                    func_name = fc.name
+                    func_args = fc.args or {}
+                    if func_name in tool_map:
+                        try:
+                            res = tool_map[func_name](**func_args)
+                        except Exception as e:
+                            res = {"error": str(e)}
+                    else:
+                        res = {"error": f"Unknown function {func_name}"}
+
+                    response_parts.append(
+                        types.Part.from_function_response(
+                            name=func_name,
+                            response={"result": res}
+                        )
+                    )
+                contents.append(
+                    types.Content(
+                        role="user",
+                        parts=response_parts
+                    )
+                )
+            else:
+                break
 
         text_resp = (response.text or "").strip()
         if text_resp.startswith("```json"):

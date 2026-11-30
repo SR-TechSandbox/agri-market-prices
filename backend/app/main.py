@@ -1,5 +1,6 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import text
 from app.database import SessionLocal
 from app.models import KarnatakaPincode
 from app.routers import api
@@ -16,6 +17,20 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+@app.middleware("http")
+async def site_metrics_middleware(request: Request, call_next):
+    response = await call_next(request)
+    if request.url.path.startswith("/api/") and not request.url.path.startswith("/api/metrics") and request.method != "OPTIONS":
+        db = SessionLocal()
+        try:
+            db.execute(text("INSERT INTO site_metrics (key, value) VALUES ('requests_served', 1) ON CONFLICT (key) DO UPDATE SET value = site_metrics.value + 1"))
+            db.commit()
+        except Exception:
+            pass
+        finally:
+            db.close()
+    return response
 
 @app.on_event("startup")
 def startup_event():

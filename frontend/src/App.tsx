@@ -1,10 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Navbar } from './components/Navbar';
 import { LocationSelector } from './components/LocationSelector';
 import { MarketDashboard } from './components/MarketDashboard';
 import { CommodityComparisonView } from './components/CommodityComparisonView';
 import { VoiceAssistantPanel } from './components/VoiceAssistantPanel';
-import { fetchDashboard, fetchCommodityComparison } from './services/api';
+import { fetchDashboard, fetchCommodityComparison, recordVisit, getMetrics } from './services/api';
 import { DashboardResponse, CommodityComparisonResponse } from './types';
 import { AlertCircle, Loader2 } from 'lucide-react';
 
@@ -18,6 +18,40 @@ export default function App() {
 
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+
+  const [metrics, setMetrics] = useState<{ page_hits: number; requests_served: number; unique_visitors: number } | null>(null);
+  const visitRecordedRef = useRef(false);
+
+  useEffect(() => {
+    if (!visitRecordedRef.current) {
+      visitRecordedRef.current = true;
+      try {
+        let visitorId = localStorage.getItem('visitor_id');
+        if (!visitorId) {
+          visitorId = crypto.randomUUID();
+          localStorage.setItem('visitor_id', visitorId);
+        }
+        recordVisit(visitorId).then((data) => {
+          if (data) setMetrics(data);
+        }).catch((err) => {
+          console.error('Failed to record visit:', err);
+        });
+      } catch (e) {
+        console.error('LocalStorage/crypto error:', e);
+      }
+    }
+
+    const interval = setInterval(async () => {
+      try {
+        const data = await getMetrics();
+        if (data) setMetrics(data);
+      } catch (err) {
+        console.error('Failed to fetch metrics:', err);
+      }
+    }, 30000);
+
+    return () => clearInterval(interval);
+  }, []);
 
   useEffect(() => {
     loadDashboard(pincode, marketId);
@@ -73,6 +107,46 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-gray-50 flex flex-col font-sans text-gray-900">
+      <div className="sticky top-0 z-50 bg-emerald-950 text-amber-200 border-b border-emerald-700 py-2 overflow-hidden shadow-sm">
+        <style>{`
+          @keyframes marquee {
+            0% { transform: translateX(0%); }
+            100% { transform: translateX(-50%); }
+          }
+          .animate-marquee {
+            display: flex;
+            width: max-content;
+            animation: marquee 25s linear infinite;
+          }
+          .animate-marquee:hover {
+            animation-play-state: paused;
+          }
+        `}</style>
+        <div className="flex overflow-hidden whitespace-nowrap">
+          <div className="animate-marquee flex items-center gap-8 text-xs font-medium uppercase tracking-wider">
+            {[...Array(2)].map((_, i) => (
+              <div key={i} className="flex items-center gap-8 px-4">
+                <span className="flex items-center gap-2">
+                  <span>Page Hits:</span>
+                  <strong className="text-amber-100 font-bold text-sm">{metrics?.page_hits ?? '...'}</strong>
+                </span>
+                <span className="text-amber-500">•</span>
+                <span className="flex items-center gap-2">
+                  <span>Requests Served:</span>
+                  <strong className="text-amber-100 font-bold text-sm">{metrics?.requests_served ?? '...'}</strong>
+                </span>
+                <span className="text-amber-500">•</span>
+                <span className="flex items-center gap-2">
+                  <span>Unique Visitors:</span>
+                  <strong className="text-amber-100 font-bold text-sm">{metrics?.unique_visitors ?? '...'}</strong>
+                </span>
+                <span className="text-amber-500">•</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
       <Navbar />
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 py-6">
@@ -119,4 +193,3 @@ export default function App() {
     </div>
   );
 }
-
