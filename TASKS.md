@@ -10,10 +10,10 @@ Execute one milestone at a time. Verify each milestone works before moving to th
 - [ ] **Verify:** `docker compose up -d db`, run migrations & seeders, confirm row counts and a sample PostGIS nearest-APMC query.
 
 ## Milestone 2: Stateful Daily Ingestion Worker
-- [ ] Port `mandi_fetch.py` into `backend/app/services/ingestion.py` using `DATA_GOV_API_KEY` from `.env`.
-- [ ] Implement APScheduler job at 08:00 AM IST with 5-minute retries for up to 2 hours, `ingestion_state` tracking, and automatic backfill of prior `FAILED` dates.
-- [ ] Add a manual CLI trigger (`python -m app.worker --run-now`) for testing.
-- [ ] **Verify:** Trigger a single-day fetch and confirm `mandi_prices` upsert + `ingestion_state` update.
+- [x] Port `mandi_fetch.py` into `backend/app/services/ingestion.py` using `DATA_GOV_API_KEY` from `.env`.
+- [x] Implement APScheduler job at 08:00 AM IST with 5-minute retries for up to 2 hours, `ingestion_state` tracking, and automatic backfill of prior `FAILED` dates.
+- [x] Add a manual CLI trigger (`python -m app.worker --run-now`) for testing.
+- [x] **Verify:** Trigger a single-day fetch and confirm `mandi_prices` upsert + `ingestion_state` update.
 
 ## Milestone 3: Core Dashboard & Geospatial REST APIs
 - [ ] Implement `/api/districts`, `/api/markets`, `/api/dashboard`, and `/api/commodity-comparison`.
