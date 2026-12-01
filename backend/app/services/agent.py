@@ -11,6 +11,12 @@ from sqlalchemy import func, text
 from app.config import settings
 from app.database import SessionLocal
 from app.models import APMCMarket, KarnatakaPincode, MandiPrice
+from app.services.geo import (
+    compute_distance_km,
+    get_market_distances_by_pincode,
+    get_pincode_coordinates,
+    lookup_market_distance,
+)
 
 
 def get_nearest_apmcs(pincode: str, limit: int = 5) -> List[Dict[str, Any]]:
@@ -50,9 +56,15 @@ def get_nearest_apmcs(pincode: str, limit: int = 5) -> List[Dict[str, Any]]:
         db.close()
 
 
-def get_commodity_prices(commodity: str, market_names: List[str], days: int = 7) -> List[Dict[str, Any]]:
+def get_commodity_prices(
+    commodity: str,
+    market_names: List[str],
+    days: int = 7,
+    pincode: Optional[str] = None,
+) -> List[Dict[str, Any]]:
     """
     Get historical prices for a commodity across specified APMC market names for the last N days.
+    When pincode is provided, computes distance_km from that pincode to each APMC market.
     """
     db = SessionLocal()
     try:
@@ -81,12 +93,20 @@ def get_commodity_prices(commodity: str, market_names: List[str], days: int = 7)
             query = query.filter(MandiPrice.market_name.in_(market_names))
 
         prices = query.order_by(MandiPrice.arrival_date.desc(), MandiPrice.market_name).all()
+
+        distances: Dict[str, float] = {}
+        if pincode:
+            found_markets = list({p.market_name for p in prices if p.market_name})
+            distances = get_market_distances_by_pincode(db, pincode, market_names=found_markets or market_names)
+
         result_list = []
         for p in prices:
+            dist_km = lookup_market_distance(distances, p.market_name) if distances else None
             result_list.append({
                 "arrival_date": p.arrival_date.isoformat() if p.arrival_date else str(max_date),
                 "market_name": p.market_name,
                 "district": p.district,
+                "distance_km": dist_km,
                 "commodity": p.commodity,
                 "variety": p.variety,
                 "grade": p.grade,
@@ -105,13 +125,12 @@ def get_price_range_and_comparison(commodity: str, pincode: str, days: int = 60)
     """
     db = SessionLocal()
     try:
-        pin = db.query(KarnatakaPincode).filter(KarnatakaPincode.pincode == pincode).first()
-        if not pin:
-            pin = db.query(KarnatakaPincode).filter(KarnatakaPincode.pincode == "563116").first()
-        if not pin:
-            lat, lon = 13.1388, 78.1304
-        else:
-            lat, lon = pin.latitude, pin.longitude
+        coords = (
+            get_pincode_coordinates(db, pincode)
+            or get_pincode_coordinates(db, "563116")
+            or (13.1388, 78.1304)
+        )
+        lat, lon = coords
 
         clean_comm = commodity.strip()
         exact_exists = db.query(MandiPrice.id).filter(
@@ -137,10 +156,13 @@ def get_price_range_and_comparison(commodity: str, pincode: str, days: int = 60)
         comm_param = clean_comm if exact_exists else f"%{clean_comm}%"
 
         query = text(f"""
-            SELECT m.market_id, m.market_name, m.district_name,
+            SELECT m.market_id, m.market_name, m.district_name, m.latitude, m.longitude,
                    p.id, p.arrival_date, p.state, p.district, p.commodity, p.variety, p.grade,
                    p.min_price, p.max_price, p.modal_price,
-                   ST_Distance(m.geom::geography, ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)::geography) / 1000.0 AS distance_km
+                   ST_Distance(
+                       COALESCE(m.geom, ST_SetSRID(ST_MakePoint(m.longitude, m.latitude), 4326)::geography),
+                       ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)::geography
+                   ) / 1000.0 AS distance_km
             FROM apmc_markets m
             JOIN mandi_prices p ON p.market_name = m.market_name
             WHERE {where_comm_sql}
@@ -167,6 +189,8 @@ def get_price_range_and_comparison(commodity: str, pincode: str, days: int = 60)
                 market_id,
                 market_name,
                 district_name,
+                m_lat,
+                m_lon,
                 p_id,
                 arr_date,
                 state,
@@ -179,13 +203,18 @@ def get_price_range_and_comparison(commodity: str, pincode: str, days: int = 60)
                 modal_p,
                 dist_km,
             ) = r
+            computed_dist = (
+                round(float(dist_km), 2)
+                if dist_km is not None
+                else (compute_distance_km(lat, lon, m_lat, m_lon) or 0.0)
+            )
             price_val = modal_p if modal_p is not None else (max_p if max_p is not None else min_p)
 
             item = {
                 "market_id": market_id,
                 "market_name": market_name,
                 "district_name": district_name,
-                "distance_km": round(float(dist_km), 2) if dist_km is not None else 0.0,
+                "distance_km": computed_dist,
                 "commodity": comm,
                 "variety": variety,
                 "grade": grade,
@@ -266,6 +295,56 @@ def list_available_commodities(pincode: str, days: int = 1) -> List[str]:
         db.close()
 
 
+def _enrich_response_distances(parsed_data: Any, user_pincode: Optional[str]) -> Any:
+    """Populate missing distance_km values on multi-APMC price rows from user_pincode."""
+    if not isinstance(parsed_data, dict) or not user_pincode:
+        return parsed_data
+
+    prices = parsed_data.get("prices")
+    if not isinstance(prices, list) or not prices:
+        return parsed_data
+
+    needs_enrichment = any(
+        isinstance(item, dict)
+        and item.get("market_name")
+        and item.get("distance_km") in (None, "")
+        for item in prices
+    )
+    if not needs_enrichment:
+        return parsed_data
+
+    db = SessionLocal()
+    try:
+        pin_coords = get_pincode_coordinates(db, user_pincode)
+        market_names = [
+            item["market_name"]
+            for item in prices
+            if isinstance(item, dict) and item.get("market_name")
+        ]
+        distances = get_market_distances_by_pincode(db, user_pincode, market_names=market_names)
+
+        for item in prices:
+            if not isinstance(item, dict):
+                continue
+            if item.get("distance_km") not in (None, ""):
+                continue
+            m_name = item.get("market_name")
+            dist_km = lookup_market_distance(distances, m_name) if m_name else None
+            if dist_km is None and pin_coords and item.get("latitude") is not None and item.get("longitude") is not None:
+                dist_km = compute_distance_km(
+                    pin_coords[0],
+                    pin_coords[1],
+                    item.get("latitude"),
+                    item.get("longitude"),
+                )
+            if dist_km is not None:
+                item["distance_km"] = dist_km
+    finally:
+        db.close()
+
+    return parsed_data
+
+
 def run_agent_query(query_text: str, language: str = "en", user_pincode: str = "563116", history: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
     api_key = settings.GEMINI_API_KEY
     if not api_key:
@@ -279,20 +358,54 @@ def run_agent_query(query_text: str, language: str = "en", user_pincode: str = "
     client = genai.Client(api_key=api_key)
     model_name = getattr(settings, "GEMINI_MODEL", "gemini-3.5-flash-lite")
 
+    # Sanitize and slice history to the last 8 messages (history[-8:])
+    raw_history = history or []
+    clean_history = []
+    for item in raw_history:
+        role = item.get("role", "user")
+        if role == "assistant":
+            role = "model"
+        elif role not in ("user", "model"):
+            role = "user"
+
+        # Keep only concise text turns, stripping raw data blobs
+        content = item.get("content") or item.get("text") or item.get("summary_text") or item.get("query") or ""
+        if isinstance(content, dict):
+            content = content.get("summary_text") or content.get("text") or content.get("message") or ""
+        elif not isinstance(content, str):
+            content = str(content)
+
+        clean_history.append({"role": role, "content": content})
+
+    sliced_history = clean_history[-8:]
+
+    user_turns_count = sum(1 for h in sliced_history if h.get("role") == "user")
+    total_messages_count = len(sliced_history)
+    prototype_reached = (user_turns_count >= 4) or (total_messages_count >= 8)
+
+    prototype_instruction = ""
+    if prototype_reached:
+        prototype_instruction = (
+            "\nCRITICAL NOTICE: User conversation turns have reached 4 (or 8 messages total). "
+            "You MUST include a clear prototype notice in your 'summary_text' stating that the application is currently in pilot/prototype mode "
+            "and asking the user to start a fresh conversation to continue."
+        )
+
     system_instruction = f"""
 You are an expert AI agricultural market intelligence assistant for Karnataka APMC Mandi prices in a multi-turn conversation.
 The user is asking a question in language: '{language}' (e.g. 'en', 'kn', 'te' or 'en-IN', 'kn-IN', 'te-IN').
 User's pincode is '{user_pincode}'.
 You have access to 4 PostGIS database tools:
 1. get_nearest_apmcs(pincode, limit)
-2. get_commodity_prices(commodity, market_names, days)
+2. get_commodity_prices(commodity, market_names, days, pincode)
 3. get_price_range_and_comparison(commodity, pincode, days)
 4. list_available_commodities(pincode, days)
 
 You can answer follow-up requests (such as "add date to the table", "filter by market", "show as a chart", or comparing commodities) using either previous conversation context or fresh tool calls as needed.
-Use these tools to fetch accurate real database records. Never hallucinate prices, dates, or distances.
+Use these tools to fetch accurate real database records. Never hallucinate prices, dates, or distances. Always pass `pincode="{user_pincode}"` when calling `get_commodity_prices` and preserve `distance_km` for each market in `data.prices`.
 Strict script rule: "summary_text" MUST strictly use the native script of the requested language (Kannada script for `kn`, Telugu script for `te`, English/Latin for `en`) and NEVER Devanagari/Hindi script.
 When writing `summary_text` in Kannada (`kn`) or Telugu (`te`), always use the standard, correctly spelled local-language name for the commodity returned by the database tools (e.g., ಬದನೆಕಾಯಿ for Brinjal). Never copy phonetic misspellings from the user's transcript into `summary_text`, and do not append English parentheticals like `(Brinjal)`—keep the sentence natural and readable in the target language.
+{prototype_instruction}
 Respond ONLY with a valid JSON object (no markdown fences or extra text) containing:
 - "language": string ('en', 'kn', or 'te')
 - "summary_text": string summarizing the answer in the requested language ('en', 'kn', or 'te')
@@ -308,16 +421,13 @@ Respond ONLY with a valid JSON object (no markdown fences or extra text) contain
     ]
 
     contents = []
-    if history:
-        for item in history[-8:]:
-            role = item.get("role", "user")
-            text_val = item.get("text", "")
-            contents.append(
-                types.Content(
-                    role=role,
-                    parts=[types.Part.from_text(text=text_val)]
-                )
+    for h in sliced_history:
+        contents.append(
+            types.Content(
+                role=h["role"],
+                parts=[types.Part.from_text(text=h["content"])]
             )
+        )
     contents.append(
         types.Content(
             role="user",
@@ -351,7 +461,9 @@ Respond ONLY with a valid JSON object (no markdown fences or extra text) contain
                 response_parts = []
                 for fc in response.function_calls:
                     func_name = fc.name
-                    func_args = fc.args or {}
+                    func_args = dict(fc.args or {})
+                    if func_name == "get_commodity_prices" and not func_args.get("pincode") and user_pincode:
+                        func_args["pincode"] = user_pincode
                     if func_name in tool_map:
                         try:
                             res = tool_map[func_name](**func_args)
@@ -387,23 +499,36 @@ Respond ONLY with a valid JSON object (no markdown fences or extra text) contain
         match = re.search(r"\{.*\}", text_resp, re.DOTALL)
         if match:
             parsed = json.loads(match.group(0))
+            summary_text = parsed.get("summary_text", text_resp)
+            if prototype_reached:
+                notice = " [Prototype Notice: The application is currently in pilot/prototype mode. Please start a fresh conversation.]"
+                if "prototype" not in summary_text.lower():
+                    summary_text = summary_text.rstrip(".") + ". " + notice.strip()
+            enriched_data = _enrich_response_distances(parsed.get("data", {}), user_pincode)
             return {
                 "language": parsed.get("language", language),
-                "summary_text": parsed.get("summary_text", text_resp),
+                "summary_text": summary_text,
                 "display_type": parsed.get("display_type", "comparison_table"),
-                "data": parsed.get("data", {}),
+                "data": enriched_data,
             }
+
+        fallback_summary = text_resp or "No response generated from Gemini."
+        if prototype_reached and "prototype" not in fallback_summary.lower():
+            fallback_summary = fallback_summary.rstrip(".") + ". Prototype Notice: The application is currently in pilot/prototype mode. Please start a fresh conversation."
 
         return {
             "language": language,
-            "summary_text": text_resp or "No response generated from Gemini.",
+            "summary_text": fallback_summary,
             "display_type": "range_card",
             "data": {"query": query_text, "raw_text": text_resp},
         }
     except Exception as e:
+        err_msg = f"Error processing query with Gemini AI: {str(e)}"
+        if prototype_reached and "prototype" not in err_msg.lower():
+            err_msg += " Prototype Notice: The application is currently in pilot/prototype mode. Please start a fresh conversation."
         return {
             "language": language,
-            "summary_text": f"Error processing query with Gemini AI: {str(e)}",
+            "summary_text": err_msg,
             "display_type": "range_card",
             "data": {"error": str(e), "query": query_text},
         }

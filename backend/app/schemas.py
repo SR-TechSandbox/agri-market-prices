@@ -9,6 +9,7 @@ class MarketSchema(BaseModel):
     apmc_address: Optional[str] = None
     latitude: float
     longitude: float
+    distance_km: Optional[float] = None
 
     class Config:
         from_attributes = True
@@ -42,6 +43,9 @@ class ResolvedMarketSchema(BaseModel):
 class DashboardResponse(BaseModel):
     resolved_market: ResolvedMarketSchema
     arrival_date: str
+    earliest_date: Optional[str] = None
+    latest_date: Optional[str] = None
+    available_arrival_dates: List[str] = Field(default_factory=list)
     prices: List[MandiPriceSchema]
     available_commodities: List[str]
 
@@ -73,7 +77,8 @@ class CommodityComparisonResponse(BaseModel):
     lowest_price: Optional[HighLowPriceRecord] = None
 
 class AgentQueryRequest(BaseModel):
-    query: str
+    message: Optional[str] = None
+    query: Optional[str] = None
     language: Optional[str] = "en"
     user_pincode: Optional[str] = "563116"
     history: Optional[List[Dict[str, Any]]] = Field(default_factory=list)
@@ -83,4 +88,16 @@ class AgentQueryResponse(BaseModel):
     summary_text: str
     display_type: str
     data: dict
+
+
+class FeedbackRequest(BaseModel):
+    category: str = Field(..., min_length=1, max_length=64)
+    message: str = Field(..., min_length=1, max_length=500)
+
+
+class FeedbackResponse(BaseModel):
+    id: int
+    category: str
+    message: str
+    created_at: str
 

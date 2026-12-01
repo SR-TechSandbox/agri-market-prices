@@ -49,6 +49,7 @@ interface ChartSeries {
   key: string;
   marketName: string;
   label: string;
+  distanceKm: number | null;
   color: string;
   isPrimary: boolean;
 }
@@ -65,6 +66,7 @@ interface CustomTooltipProps {
   payload?: TooltipPayloadEntry[];
   label?: string;
   metricLabel: string;
+  seriesByKey: Map<string, ChartSeries>;
 }
 
 const SERIES_COLORS = [
@@ -99,6 +101,27 @@ function formatShortDate(isoDate: string): string {
   return `${String(day).padStart(2, '0')} ${months[month - 1] || parts[1]}`;
 }
 
+function parseArrivalDateMs(dateStr: string): number {
+  const trimmed = dateStr.trim();
+  const isoMatch = /^(\d{4})-(\d{2})-(\d{2})/.exec(trimmed);
+  if (isoMatch) {
+    return Date.UTC(Number(isoMatch[1]), Number(isoMatch[2]) - 1, Number(isoMatch[3]));
+  }
+  const dmyMatch = /^(\d{2})[-/](\d{2})[-/](\d{4})$/.exec(trimmed);
+  if (dmyMatch) {
+    return Date.UTC(Number(dmyMatch[3]), Number(dmyMatch[2]) - 1, Number(dmyMatch[1]));
+  }
+  const parsed = Date.parse(trimmed);
+  return Number.isNaN(parsed) ? Number.MAX_SAFE_INTEGER : parsed;
+}
+
+function formatDistanceKm(distanceKm?: number | null): string {
+  if (distanceKm === null || distanceKm === undefined || Number.isNaN(Number(distanceKm))) {
+    return '-';
+  }
+  return `${Number(distanceKm).toFixed(1)} km`;
+}
+
 function getMetricValue(item: PriceComparisonItem, metric: PriceMetric): number | null {
   if (metric === 'modal_price') {
     const val = item.modal_price ?? item.max_price ?? item.min_price;
@@ -113,31 +136,35 @@ const CustomComparisonTooltip: React.FC<CustomTooltipProps> = ({
   payload,
   label,
   metricLabel,
+  seriesByKey,
 }) => {
   if (!active || !payload || payload.length === 0) {
     return null;
   }
 
   return (
-    <div className="bg-white/95 backdrop-blur-sm border border-gray-200 rounded-xl shadow-lg p-3 text-xs min-w-[210px]">
+    <div className="bg-white/95 backdrop-blur-sm border border-gray-200 rounded-xl shadow-lg p-3 text-xs min-w-[230px]">
       <div className="font-semibold text-gray-800 pb-1.5 mb-2 border-b border-gray-100 flex items-center justify-between gap-3">
         <span>{label}</span>
         <span className="text-[11px] font-medium text-gray-500">{metricLabel}</span>
       </div>
       <div className="space-y-1.5">
         {payload.map((entry, idx) => {
+          const series = seriesByKey.get(String(entry.dataKey ?? ''));
           const val = entry.value;
+          const distText = formatDistanceKm(series?.distanceKm);
           return (
-            <div key={`${entry.dataKey ?? idx}`} className="flex items-center justify-between gap-4">
+            <div key={`${entry.dataKey ?? idx}`} className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2 min-w-0">
                 <span
                   className="inline-block w-2.5 h-2.5 rounded-full flex-shrink-0"
-                  style={{ backgroundColor: entry.color || '#059669' }}
+                  style={{ backgroundColor: series?.color || entry.color || '#059669' }}
                 />
-                <span className="text-gray-700 font-medium truncate">{entry.name}</span>
+                <span className="text-gray-700 font-medium truncate">{series?.label || entry.name}</span>
+                <span className="text-[10px] text-gray-500 whitespace-nowrap">({distText})</span>
               </div>
               <div className="font-bold text-gray-900 whitespace-nowrap">
-                {val != null ? `₹${Number(val).toLocaleString('en-IN')}/Q` : '-'}
+                {val != null ? `₹${Number(val).toLocaleString('en-IN')}/quintal` : '-'}
               </div>
             </div>
           );
@@ -234,23 +261,34 @@ export const CommodityComparisonView: React.FC<CommodityComparisonViewProps> = (
         key: 'apmc_0',
         marketName: primaryMarket.market_name,
         label: `${primaryMarket.market_name} (Primary)`,
+        distanceKm: primaryMarket.distance_km ?? null,
         color: SERIES_COLORS[0],
         isPrimary: true,
       });
     }
 
     comparedMarkets.forEach((entry, idx) => {
+      const info = availableMarkets.find((m) => m.market_name === entry.marketName);
       series.push({
         key: `apmc_${idx + 1}`,
         marketName: entry.marketName,
         label: entry.marketName,
+        distanceKm: info?.distance_km ?? null,
         color: entry.color,
         isPrimary: false,
       });
     });
 
     return series;
-  }, [primaryMarket, comparedMarkets]);
+  }, [primaryMarket, comparedMarkets, availableMarkets]);
+
+  const seriesByKey = useMemo<Map<string, ChartSeries>>(() => {
+    const map = new Map<string, ChartSeries>();
+    for (const s of selectedSeries) {
+      map.set(s.key, s);
+    }
+    return map;
+  }, [selectedSeries]);
 
   const marketColorLookup = useMemo<Map<string, string>>(() => {
     const lookup = new Map<string, string>();
@@ -281,7 +319,9 @@ export const CommodityComparisonView: React.FC<CommodityComparisonViewProps> = (
       marketMap.set(item.market_name, list);
     }
 
-    const sortedDates = Array.from(byDate.keys()).sort((a, b) => a.localeCompare(b));
+    const sortedDates = Array.from(byDate.keys()).sort(
+      (a, b) => parseArrivalDateMs(a) - parseArrivalDateMs(b) || a.localeCompare(b)
+    );
 
     return sortedDates.map((arrivalDate) => {
       const marketMap = byDate.get(arrivalDate)!;
@@ -490,7 +530,7 @@ export const CommodityComparisonView: React.FC<CommodityComparisonViewProps> = (
                   </option>
                   {addableMarkets.map((m) => (
                     <option key={m.market_name} value={m.market_name}>
-                      {m.market_name} ({m.district_name} • {m.distance_km} km)
+                      {m.market_name} ({m.district_name} • {formatDistanceKm(m.distance_km)})
                     </option>
                   ))}
                 </select>
@@ -530,7 +570,7 @@ export const CommodityComparisonView: React.FC<CommodityComparisonViewProps> = (
                     <span className="font-semibold">{series.marketName}</span>
                     {marketInfo && (
                       <span className="text-[11px] text-gray-500">
-                        {marketInfo.distance_km} km
+                        {formatDistanceKm(marketInfo.distance_km)}
                       </span>
                     )}
                     {series.isPrimary ? (
@@ -578,9 +618,36 @@ export const CommodityComparisonView: React.FC<CommodityComparisonViewProps> = (
                   tickFormatter={(val: number) => `₹${val.toLocaleString('en-IN')}`}
                 />
                 <Tooltip
-                  content={<CustomComparisonTooltip metricLabel={`${METRIC_LABELS[selectedMetric]} (₹/Q)`} />}
+                  content={
+                    <CustomComparisonTooltip
+                      metricLabel={`${METRIC_LABELS[selectedMetric]} (₹/quintal)`}
+                      seriesByKey={seriesByKey}
+                    />
+                  }
                 />
-                <Legend wrapperStyle={{ fontSize: '12px', paddingTop: '8px' }} />
+                <Legend
+                  content={() => (
+                    <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 pt-2 text-xs">
+                      {selectedSeries.map((series) => {
+                        const latestRow = [...chartData].reverse().find((r) => r[series.key] != null);
+                        const latestVal = latestRow ? latestRow[series.key] : null;
+                        return (
+                          <div key={series.key} className="inline-flex items-center gap-1.5 text-gray-700">
+                            <span
+                              className="inline-block w-3 h-3 rounded-sm flex-shrink-0"
+                              style={{ backgroundColor: series.color }}
+                            />
+                            <span className="font-semibold">{series.label}</span>
+                            <span className="text-gray-500">• {formatDistanceKm(series.distanceKm)}</span>
+                            <span className="font-medium text-gray-900">
+                              • {latestVal != null ? `₹${Number(latestVal).toLocaleString('en-IN')}/quintal` : '-'}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                />
                 {selectedSeries.map((series) => (
                   <Bar
                     key={series.key}
@@ -603,9 +670,36 @@ export const CommodityComparisonView: React.FC<CommodityComparisonViewProps> = (
                   tickFormatter={(val: number) => `₹${val.toLocaleString('en-IN')}`}
                 />
                 <Tooltip
-                  content={<CustomComparisonTooltip metricLabel={`${METRIC_LABELS[selectedMetric]} (₹/Q)`} />}
+                  content={
+                    <CustomComparisonTooltip
+                      metricLabel={`${METRIC_LABELS[selectedMetric]} (₹/quintal)`}
+                      seriesByKey={seriesByKey}
+                    />
+                  }
                 />
-                <Legend wrapperStyle={{ fontSize: '12px', paddingTop: '8px' }} />
+                <Legend
+                  content={() => (
+                    <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 pt-2 text-xs">
+                      {selectedSeries.map((series) => {
+                        const latestRow = [...chartData].reverse().find((r) => r[series.key] != null);
+                        const latestVal = latestRow ? latestRow[series.key] : null;
+                        return (
+                          <div key={series.key} className="inline-flex items-center gap-1.5 text-gray-700">
+                            <span
+                              className="inline-block w-3 h-3 rounded-sm flex-shrink-0"
+                              style={{ backgroundColor: series.color }}
+                            />
+                            <span className="font-semibold">{series.label}</span>
+                            <span className="text-gray-500">• {formatDistanceKm(series.distanceKm)}</span>
+                            <span className="font-medium text-gray-900">
+                              • {latestVal != null ? `₹${Number(latestVal).toLocaleString('en-IN')}/quintal` : '-'}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                />
                 {selectedSeries.map((series) => (
                   <Line
                     key={series.key}
@@ -664,7 +758,7 @@ export const CommodityComparisonView: React.FC<CommodityComparisonViewProps> = (
                       }`}
                     >
                       <td className="py-3 px-4 font-bold text-emerald-700 flex items-center gap-1">
-                        <MapPin className="h-3.5 w-3.5 text-emerald-600" /> {item.distance_km} km
+                        <MapPin className="h-3.5 w-3.5 text-emerald-600" /> {formatDistanceKm(item.distance_km)}
                       </td>
                       <td className="py-3 px-4 font-semibold text-gray-900">
                         <div className="flex items-center gap-2">

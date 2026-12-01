@@ -1,4 +1,13 @@
-import { DashboardResponse, CommodityComparisonResponse, Market, AgentQueryResponse } from '../types';
+import {
+  DashboardResponse,
+  CommodityComparisonResponse,
+  Market,
+  AgentQueryResponse,
+  CommodityCategoriesResponse,
+  CommodityTopMarketsResponse,
+  FeedbackPayload,
+  FeedbackResponse,
+} from '../types';
 
 const API_BASE = import.meta.env.VITE_API_URL || '';
 
@@ -8,8 +17,12 @@ export async function fetchDistricts(): Promise<string[]> {
   return res.json();
 }
 
-export async function fetchMarkets(district?: string): Promise<Market[]> {
-  const url = district ? `${API_BASE}/api/markets?district=${encodeURIComponent(district)}` : `${API_BASE}/api/markets`;
+export async function fetchMarkets(district?: string, pincode?: string): Promise<Market[]> {
+  const params = new URLSearchParams();
+  if (district) params.append('district', district);
+  if (pincode) params.append('pincode', pincode);
+  const queryString = params.toString();
+  const url = queryString ? `${API_BASE}/api/markets?${queryString}` : `${API_BASE}/api/markets`;
   const res = await fetch(url);
   if (!res.ok) throw new Error('Failed to fetch markets');
   return res.json();
@@ -88,6 +101,51 @@ export async function getMetrics(): Promise<{ page_hits: number; requests_served
   if (!res.ok) {
     const errData = await res.json().catch(() => ({}));
     throw new Error(errData.detail || 'Failed to fetch metrics');
+  }
+  return res.json();
+}
+
+export async function fetchCommodityCategories(): Promise<CommodityCategoriesResponse> {
+  const res = await fetch(`${API_BASE}/api/commodities/categories`);
+  if (!res.ok) {
+    const errData = await res.json().catch(() => ({}));
+    throw new Error(errData.detail || 'Failed to fetch commodity categories');
+  }
+  return res.json();
+}
+
+export async function fetchCommodityTopMarkets(
+  commodity: string,
+  pincode?: string,
+  radiusKm?: number
+): Promise<CommodityTopMarketsResponse> {
+  const params = new URLSearchParams();
+  if (pincode && pincode.trim()) {
+    params.append('pincode', pincode.trim());
+  }
+  if (radiusKm != null) {
+    params.append('radius_km', radiusKm.toString());
+  }
+  const queryString = params.toString();
+  const baseUrl = `${API_BASE}/api/commodities/${encodeURIComponent(commodity)}/top-markets`;
+  const url = queryString ? `${baseUrl}?${queryString}` : baseUrl;
+  const res = await fetch(url);
+  if (!res.ok) {
+    const errData = await res.json().catch(() => ({}));
+    throw new Error(errData.detail || `Failed to fetch top markets for ${commodity}`);
+  }
+  return res.json();
+}
+
+export async function submitFeedback(payload: FeedbackPayload): Promise<FeedbackResponse> {
+  const res = await fetch(`${API_BASE}/api/feedback`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const errData = await res.json().catch(() => ({}));
+    throw new Error(errData.detail || 'Failed to submit feedback');
   }
   return res.json();
 }
