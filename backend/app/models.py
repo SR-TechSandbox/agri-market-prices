@@ -1,4 +1,5 @@
 from sqlalchemy import Column, Integer, String, Float, Date, Numeric, DateTime, ForeignKey, UniqueConstraint, Text
+from sqlalchemy.sql import func
 from geoalchemy2 import Geography
 from app.database import Base
 
@@ -56,3 +57,12 @@ class IngestionState(Base):
     records_fetched = Column(Integer, nullable=False, default=0)
     last_attempt_at = Column(DateTime(timezone=True), nullable=True)
     error_message = Column(Text, nullable=True)
+
+
+class AppFeedback(Base):
+    __tablename__ = "app_feedback"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    category = Column(String(64), nullable=False)
+    message = Column(String(500), nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)

@@ -1,5 +1,7 @@
 import os
 import requests
+from requests.adapters import HTTPAdapter
+from urllib3.util import Retry
 from datetime import date, datetime, timezone
 from sqlalchemy.orm import Session
 from sqlalchemy.dialects.postgresql import insert
@@ -24,49 +26,63 @@ def run_ingestion_for_date(target_date: date, db: Session = None) -> int:
             raise ValueError("DATA_GOV_API_KEY is not configured in environment.")
 
         url = "https://api.data.gov.in/resource/35985678-0d79-46b4-9ed6-6f13308a1d24"
-        limit = 1000
+        limit = 500
         offset = 0
         all_matched_records = []
 
         print(f"Fetching data from data.gov.in for target date: {target_date}...")
 
-        while True:
-            params = {
-                "api-key": api_key,
-                "format": "json",
-                "limit": limit,
-                "offset": offset
-            }
-            response = requests.get(url, params=params, timeout=30)
-            response.raise_for_status()
-            data = response.json()
+        with requests.Session() as session:
+            retry = Retry(
+                total=3,
+                backoff_factor=2,
+                status_forcelist=[429, 500, 502, 503, 504],
+                raise_on_status=False
+            )
+            adapter = HTTPAdapter(max_retries=retry)
+            session.mount("https://", adapter)
+            session.mount("http://", adapter)
+            session.headers.update({"User-Agent": "Mozilla/5.0"})
 
-            records = data.get("records", [])
-            total = data.get("total", 0)
+            while True:
+                params = {
+                    "api-key": api_key,
+                    "format": "json",
+                    "limit": limit,
+                    "offset": offset,
+                    "filters[State]": "Karnataka",
+                    "filters[Arrival_Date]": target_date.strftime('%d/%m/%Y')
+                }
+                response = session.get(url, params=params, timeout=(10, 90))
+                response.raise_for_status()
+                data = response.json()
 
-            if not records:
-                break
+                records = data.get("records", [])
+                total = data.get("total", 0)
 
-            for rec in records:
-                state = str(rec.get("state") or rec.get("State") or "").strip()
-                if state.lower() != "karnataka":
-                    continue
+                if not records:
+                    break
 
-                arr_date_str = str(rec.get("arrival_date") or rec.get("Arrival_Date") or "").strip()
-                arr_date = None
-                for fmt in ("%d/%m/%Y", "%Y-%m-%d", "%d-%m-%Y", "%Y/%m/%d"):
-                    try:
-                        arr_date = datetime.strptime(arr_date_str, fmt).date()
-                        break
-                    except ValueError:
+                for rec in records:
+                    state = str(rec.get("state") or rec.get("State") or "").strip()
+                    if state.lower() != "karnataka":
                         continue
 
-                if arr_date == target_date:
-                    all_matched_records.append(rec)
+                    arr_date_str = str(rec.get("arrival_date") or rec.get("Arrival_Date") or "").strip()
+                    arr_date = None
+                    for fmt in ("%d/%m/%Y", "%Y-%m-%d", "%d-%m-%Y", "%Y/%m/%d"):
+                        try:
+                            arr_date = datetime.strptime(arr_date_str, fmt).date()
+                            break
+                        except ValueError:
+                            continue
 
-            offset += len(records)
-            if offset >= total or len(records) < limit:
-                break
+                    if arr_date == target_date or arr_date is None:
+                        all_matched_records.append(rec)
+
+                offset += len(records)
+                if offset >= total or len(records) < limit:
+                    break
 
         print(f"Found {len(all_matched_records)} matching records for Karnataka on {target_date}.")
 

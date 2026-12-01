@@ -6,6 +6,7 @@ export interface Market {
   apmc_address?: string;
   latitude: number;
   longitude: number;
+  distance_km?: number;
 }
 
 export interface MandiPrice {
@@ -36,6 +37,9 @@ export interface ResolvedMarket {
 export interface DashboardResponse {
   resolved_market: ResolvedMarket;
   arrival_date: string;
+  earliest_date?: string;
+  latest_date?: string;
+  available_arrival_dates: string[];
   prices: MandiPrice[];
   available_commodities: string[];
 }
@@ -82,5 +86,70 @@ export interface AgentQueryResponse {
   summary_text: string;
   display_type: 'line_chart' | 'comparison_table' | 'range_card';
   data: any;
+}
+
+export interface CommodityCategoryGroup {
+  category: string;
+  commodities: string[];
+}
+
+export interface CommodityCategoriesResponse {
+  categories: CommodityCategoryGroup[];
+  total_commodities: number;
+}
+
+export interface TopMarketSummary {
+  market_name: string;
+  district: string;
+  latest_modal_price: number | null;
+  latest_arrival_date: string;
+  reporting_days: number;
+}
+
+export interface CommodityTopMarketDayEntry {
+  modal_price: number | null;
+  min_price: number | null;
+  max_price: number | null;
+}
+
+export interface CommodityTopMarketsSeriesPoint {
+  arrival_date: string;
+  markets: Record<string, CommodityTopMarketDayEntry>;
+}
+
+export interface NearbyBestMarket {
+  market: string;
+  district: string;
+  distance_km: number;
+  latest_arrival_date: string;
+  min_price: number | null;
+  modal_price: number | null;
+  max_price: number | null;
+}
+
+export interface CommodityTopMarketsResponse {
+  commodity: string;
+  dates: string[];
+  top_markets: TopMarketSummary[];
+  nearby_best_markets?: NearbyBestMarket[];
+  series: CommodityTopMarketsSeriesPoint[];
+}
+
+export type FeedbackCategory =
+  | 'Feature Request'
+  | 'UI / Mobile Experience'
+  | 'Mandi / Crop Coverage'
+  | 'Other';
+
+export interface FeedbackPayload {
+  category: FeedbackCategory;
+  message: string;
+}
+
+export interface FeedbackResponse {
+  id: number;
+  category: string;
+  message: string;
+  created_at: string;
 }
 
