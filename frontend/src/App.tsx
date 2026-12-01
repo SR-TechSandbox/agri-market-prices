@@ -11,6 +11,8 @@ import { AlertCircle, Loader2 } from 'lucide-react';
 export default function App() {
   const [pincode, setPincode] = useState<string>('563116');
   const [marketId, setMarketId] = useState<number | undefined>(undefined);
+  const [selectedArrivalDate, setSelectedArrivalDate] = useState<string | undefined>(undefined);
+  const [activeTab, setActiveTab] = useState<'market-prices' | 'ai-assistant'>('market-prices');
   
   const [dashboardData, setDashboardData] = useState<DashboardResponse | null>(null);
   const [comparisonData, setComparisonData] = useState<CommodityComparisonResponse | null>(null);
@@ -54,17 +56,19 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    loadDashboard(pincode, marketId);
-  }, [pincode, marketId]);
+    loadDashboard(pincode, marketId, selectedArrivalDate);
+  }, [pincode, marketId, selectedArrivalDate]);
 
-  const loadDashboard = async (pin?: string, mId?: number) => {
+  const loadDashboard = async (pin?: string, mId?: number, arrDate?: string) => {
     try {
       setLoading(true);
       setError(null);
-      setSelectedCommodity(null);
-      setComparisonData(null);
+      if (!arrDate) {
+        setSelectedCommodity(null);
+        setComparisonData(null);
+      }
 
-      const data = await fetchDashboard(pin, mId);
+      const data = await fetchDashboard(pin, mId, arrDate);
       setDashboardData(data);
     } catch (err: any) {
       setError(err.message || 'Failed to load dashboard data');
@@ -76,10 +80,16 @@ export default function App() {
   const handleSelectByPincode = (newPin: string) => {
     setPincode(newPin);
     setMarketId(undefined);
+    setSelectedArrivalDate(undefined);
   };
 
   const handleSelectByMarket = (mId: number) => {
     setMarketId(mId);
+    setSelectedArrivalDate(undefined);
+  };
+
+  const handleSelectDate = (date: string) => {
+    setSelectedArrivalDate(date);
   };
 
   const handleSelectCommodity = async (commodity: string) => {
@@ -157,7 +167,29 @@ export default function App() {
           currentMarketId={marketId}
         />
 
-        <VoiceAssistantPanel userPincode={currentPinForAgent} />
+        {/* Tab Navigation */}
+        <div className="flex border-b border-gray-200 mb-6">
+          <button
+            onClick={() => setActiveTab('market-prices')}
+            className={`py-3 px-6 font-semibold text-sm border-b-2 transition-colors flex items-center gap-2 ${
+              activeTab === 'market-prices'
+                ? 'border-emerald-600 text-emerald-800 bg-emerald-50/50 rounded-t-lg'
+                : 'border-transparent text-gray-500 hover:text-gray-800'
+            }`}
+          >
+            📊 Market Prices & Commodities
+          </button>
+          <button
+            onClick={() => setActiveTab('ai-assistant')}
+            className={`py-3 px-6 font-semibold text-sm border-b-2 transition-colors flex items-center gap-2 ${
+              activeTab === 'ai-assistant'
+                ? 'border-emerald-600 text-emerald-800 bg-emerald-50/50 rounded-t-lg'
+                : 'border-transparent text-gray-500 hover:text-gray-800'
+            }`}
+          >
+            ✨ AI Assistant (Voice & Analytics)
+          </button>
+        </div>
 
         {error && (
           <div className="bg-red-50 border border-red-200 rounded-xl p-4 mb-6 flex items-center gap-3 text-red-800">
@@ -168,7 +200,9 @@ export default function App() {
           </div>
         )}
 
-        {loading && !dashboardData ? (
+        {activeTab === 'ai-assistant' ? (
+          <VoiceAssistantPanel userPincode={currentPinForAgent} />
+        ) : loading && !dashboardData ? (
           <div className="flex flex-col items-center justify-center py-20 text-emerald-700">
             <Loader2 className="h-10 w-10 animate-spin mb-3" />
             <p className="text-sm font-medium">Loading APMC market data & geospatial prices...</p>
@@ -182,6 +216,7 @@ export default function App() {
           <MarketDashboard
             data={dashboardData}
             onSelectCommodity={handleSelectCommodity}
+            onSelectDate={handleSelectDate}
           />
         ) : null}
       </main>

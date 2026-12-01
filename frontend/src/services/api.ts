@@ -15,10 +15,11 @@ export async function fetchMarkets(district?: string): Promise<Market[]> {
   return res.json();
 }
 
-export async function fetchDashboard(pincode?: string, marketId?: number): Promise<DashboardResponse> {
+export async function fetchDashboard(pincode?: string, marketId?: number, arrivalDate?: string): Promise<DashboardResponse> {
   const params = new URLSearchParams();
   if (pincode) params.append('pincode', pincode);
   if (marketId) params.append('market_id', marketId.toString());
+  if (arrivalDate) params.append('arrival_date', arrivalDate);
   
   const res = await fetch(`${API_BASE}/api/dashboard?${params.toString()}`);
   if (!res.ok) {

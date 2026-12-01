@@ -44,7 +44,11 @@ export function VoiceAssistantPanel({ userPincode }: VoiceAssistantPanelProps) {
     };
   }, []);
 
+  const MAX_USER_TURNS = 4;
+  const isLimitReached = messages.length >= MAX_USER_TURNS;
+
   const startListening = async () => {
+    if (isLimitReached) return;
     setError(null);
     setQueryText('');
     audioChunksRef.current = [];
@@ -122,6 +126,7 @@ export function VoiceAssistantPanel({ userPincode }: VoiceAssistantPanelProps) {
   };
 
   const handleConfirmAndSearch = async (textToSearch?: string) => {
+    if (isLimitReached) return;
     const q = textToSearch !== undefined ? textToSearch : queryText;
     if (!q.trim()) {
       setError('Please provide a query.');
@@ -133,11 +138,12 @@ export function VoiceAssistantPanel({ userPincode }: VoiceAssistantPanelProps) {
       setError(null);
       const langCode = language.split('-')[0]; // 'en', 'kn', 'te'
       
-      const history = messages.map(m => ({
-        query: m.query,
-        summary_text: m.response.summary_text,
-        data: m.response.data ? JSON.stringify(m.response.data) : null
-      }));
+      const historyList: { role: 'user' | 'assistant'; text: string }[] = [];
+      for (const m of messages) {
+        historyList.push({ role: 'user', text: m.query });
+        historyList.push({ role: 'assistant', text: m.response.summary_text });
+      }
+      const history = historyList.slice(-8);
 
       const res = await sendAgentQuery(q, langCode, userPincode, history);
       
@@ -173,6 +179,7 @@ export function VoiceAssistantPanel({ userPincode }: VoiceAssistantPanelProps) {
   };
 
   const loadPresetQuery = (preset: string) => {
+    if (isLimitReached) return;
     setQueryText(preset);
     handleConfirmAndSearch(preset);
   };
@@ -192,16 +199,14 @@ export function VoiceAssistantPanel({ userPincode }: VoiceAssistantPanelProps) {
         </div>
 
         <div className="flex items-center gap-3 w-full md:w-auto">
-          {messages.length > 0 && (
-            <button
-              onClick={handleNewChat}
-              className="flex items-center gap-1.5 bg-red-600/80 hover:bg-red-500 text-white px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors border border-red-500"
-              title="Clear chat thread and start new"
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-              <span>New Chat</span>
-            </button>
-          )}
+          <button
+            onClick={handleNewChat}
+            className="flex items-center gap-1.5 bg-red-600/80 hover:bg-red-500 text-white px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors border border-red-500"
+            title="Clear chat thread and start new"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            <span>New Chat</span>
+          </button>
           <label className="text-xs font-medium text-emerald-200 whitespace-nowrap">Language:</label>
           <select
             value={language}
@@ -223,6 +228,25 @@ export function VoiceAssistantPanel({ userPincode }: VoiceAssistantPanelProps) {
         </div>
       )}
 
+      {isLimitReached && (
+        <div className="bg-amber-500/20 border border-amber-500/60 rounded-xl p-4 mb-4 flex flex-col md:flex-row items-center justify-between gap-4 text-amber-200 flex-shrink-0 shadow-lg">
+          <div className="flex items-center gap-3">
+            <AlertCircle className="h-6 w-6 text-amber-400 flex-shrink-0" />
+            <div>
+              <p className="font-bold text-sm">Pilot / Prototype Limit Reached (4 User Turns)</p>
+              <p className="text-xs text-amber-300">You have reached the maximum 4-turn limit for this pilot conversation thread. Please start a fresh conversation to continue.</p>
+            </div>
+          </div>
+          <button
+            onClick={handleNewChat}
+            className="flex items-center gap-2 bg-emerald-500 hover:bg-emerald-400 text-emerald-950 font-bold px-4 py-2 rounded-xl text-xs shadow transition-transform transform hover:scale-105 flex-shrink-0"
+          >
+            <Sparkles className="h-4 w-4" />
+            <span>Start Fresh Conversation</span>
+          </button>
+        </div>
+      )}
+
       {/* Scrollable Messages Thread & Presets */}
       <div className="flex-1 overflow-y-auto pr-2 space-y-6 mb-4">
         {messages.length === 0 && step === 'idle' && (
@@ -231,19 +255,22 @@ export function VoiceAssistantPanel({ userPincode }: VoiceAssistantPanelProps) {
             <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
               <button
                 onClick={() => loadPresetQuery(`What are the tomato prices for the last 7 days near pincode ${userPincode}?`)}
-                className="text-left text-xs bg-emerald-900/60 hover:bg-emerald-800/80 p-2.5 rounded-lg border border-emerald-600/40 transition-colors"
+                disabled={isLimitReached}
+                className="text-left text-xs bg-emerald-900/60 hover:bg-emerald-800/80 disabled:opacity-50 p-2.5 rounded-lg border border-emerald-600/40 transition-colors"
               >
                 🍅 Tomato 7-day trend near {userPincode}
               </button>
               <button
                 onClick={() => loadPresetQuery(`Compare jasmine flower prices across 3 nearest markets from ${userPincode}`)}
-                className="text-left text-xs bg-emerald-900/60 hover:bg-emerald-800/80 p-2.5 rounded-lg border border-emerald-600/40 transition-colors"
+                disabled={isLimitReached}
+                className="text-left text-xs bg-emerald-900/60 hover:bg-emerald-800/80 disabled:opacity-50 p-2.5 rounded-lg border border-emerald-600/40 transition-colors"
               >
                 🌸 Jasmine price comparison near markets
               </button>
               <button
                 onClick={() => loadPresetQuery(`What is the 2-month apple price range and highest/lowest markets for pincode ${userPincode}?`)}
-                className="text-left text-xs bg-emerald-900/60 hover:bg-emerald-800/80 p-2.5 rounded-lg border border-emerald-600/40 transition-colors"
+                disabled={isLimitReached}
+                className="text-left text-xs bg-emerald-900/60 hover:bg-emerald-800/80 disabled:opacity-50 p-2.5 rounded-lg border border-emerald-600/40 transition-colors"
               >
                 🍎 Apple 2-month price range & extremes
               </button>
@@ -479,7 +506,7 @@ export function VoiceAssistantPanel({ userPincode }: VoiceAssistantPanelProps) {
       <div className="flex items-center gap-3 pt-3 border-t border-emerald-700/60 flex-shrink-0 bg-emerald-900/40 p-3 rounded-xl">
         <button
           onClick={startListening}
-          disabled={step === 'recording' || step === 'loading'}
+          disabled={isLimitReached || step === 'recording' || step === 'loading'}
           className="flex items-center justify-center bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white p-3 rounded-xl shadow transition-colors flex-shrink-0"
           title="Start Voice Search"
         >
@@ -487,16 +514,16 @@ export function VoiceAssistantPanel({ userPincode }: VoiceAssistantPanelProps) {
         </button>
         <input
           type="text"
-          placeholder="Ask a follow-up question or type query..."
+          placeholder={isLimitReached ? "Pilot limit reached (4 turns). Start fresh conversation." : "Ask a follow-up question or type query..."}
           value={queryText}
           onChange={(e) => setQueryText(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && queryText.trim() && step !== 'recording' && handleConfirmAndSearch()}
-          disabled={step === 'recording' || step === 'loading'}
-          className="bg-emerald-950/90 border border-emerald-600 rounded-xl px-4 py-2.5 text-sm text-white placeholder-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-400 flex-1"
+          onKeyDown={(e) => e.key === 'Enter' && queryText.trim() && !isLimitReached && step !== 'recording' && handleConfirmAndSearch()}
+          disabled={isLimitReached || step === 'recording' || step === 'loading'}
+          className="bg-emerald-950/90 border border-emerald-600 rounded-xl px-4 py-2.5 text-sm text-white placeholder-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-400 flex-1 disabled:opacity-50"
         />
         <button
-          onClick={() => queryText.trim() && handleConfirmAndSearch()}
-          disabled={!queryText.trim() || step === 'recording' || step === 'loading'}
+          onClick={() => queryText.trim() && !isLimitReached && handleConfirmAndSearch()}
+          disabled={!queryText.trim() || isLimitReached || step === 'recording' || step === 'loading'}
           className="flex items-center justify-center bg-teal-600 hover:bg-teal-500 disabled:opacity-50 text-white px-5 py-2.5 rounded-xl font-semibold text-sm transition-colors flex-shrink-0 shadow"
         >
           <Send className="h-4 w-4" />

@@ -5,14 +5,15 @@ import { Building2, Calendar, MapPin, Search, ArrowUpDown, ExternalLink, Trendin
 interface MarketDashboardProps {
   data: DashboardResponse;
   onSelectCommodity: (commodity: string) => void;
+  onSelectDate: (date: string) => void;
 }
 
-export const MarketDashboard: React.FC<MarketDashboardProps> = ({ data, onSelectCommodity }) => {
+export const MarketDashboard: React.FC<MarketDashboardProps> = ({ data, onSelectCommodity, onSelectDate }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [sortField, setSortField] = useState<'commodity' | 'modal_price' | 'max_price'>('commodity');
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
 
-  const { resolved_market, arrival_date, prices, available_commodities } = data;
+  const { resolved_market, arrival_date, available_arrival_dates, prices, available_commodities } = data;
 
   const filteredPrices = prices.filter(p => 
     p.commodity.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -64,11 +65,23 @@ export const MarketDashboard: React.FC<MarketDashboardProps> = ({ data, onSelect
                 <div className="text-lg font-bold">{resolved_market.distance_km} km</div>
               </div>
 
-              <div className="bg-emerald-900/60 border border-emerald-600/50 rounded-lg px-4 py-2.5 text-center">
-                <div className="text-xs text-emerald-200 flex items-center justify-center gap-1">
+              <div className="bg-emerald-900/60 border border-emerald-600/50 rounded-lg px-4 py-2 text-center">
+                <div className="text-xs text-emerald-200 flex items-center justify-center gap-1 mb-1">
                   <Calendar className="h-3.5 w-3.5" /> Arrival Date
                 </div>
-                <div className="text-base font-bold">{arrival_date}</div>
+                <select
+                  value={arrival_date}
+                  onChange={(e) => onSelectDate(e.target.value)}
+                  className="bg-emerald-950 border border-emerald-500 rounded px-2 py-1 text-sm font-bold text-white focus:outline-none focus:ring-1 focus:ring-emerald-300"
+                >
+                  {available_arrival_dates && available_arrival_dates.length > 0 ? (
+                    available_arrival_dates.map((d) => (
+                      <option key={d} value={d}>{d}</option>
+                    ))
+                  ) : (
+                    <option value={arrival_date}>{arrival_date}</option>
+                  )}
+                </select>
               </div>
             </div>
           </div>

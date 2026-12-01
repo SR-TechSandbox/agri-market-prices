@@ -36,6 +36,7 @@ export interface ResolvedMarket {
 export interface DashboardResponse {
   resolved_market: ResolvedMarket;
   arrival_date: string;
+  available_arrival_dates: string[];
   prices: MandiPrice[];
   available_commodities: string[];
 }
