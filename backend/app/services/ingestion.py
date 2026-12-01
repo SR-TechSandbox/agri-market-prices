@@ -1,20 +1,39 @@
-import os
-import requests
-from requests.adapters import HTTPAdapter
-from urllib3.util import Retry
+import time
 from datetime import date, datetime, timezone
+from typing import Union
+import requests
 from sqlalchemy.orm import Session
 from sqlalchemy.dialects.postgresql import insert
 from app.config import settings
 from app.models import MandiPrice, APMCMarket, IngestionState
 from app.database import SessionLocal
 
-def run_ingestion_for_date(target_date: date, db: Session = None) -> int:
+
+def _coerce_to_date(value: Union[date, datetime, str]) -> date:
+    """Convert a DD/MM/YYYY or YYYY-MM-DD string (or datetime) into a datetime.date."""
+    if isinstance(value, datetime):
+        return value.date()
+    if isinstance(value, date):
+        return value
+    if isinstance(value, str):
+        clean = value.strip()
+        for fmt in ("%d/%m/%Y", "%Y-%m-%d", "%d-%m-%Y", "%Y/%m/%d"):
+            try:
+                return datetime.strptime(clean, fmt).date()
+            except ValueError:
+                continue
+        raise ValueError(f"Invalid target_date string '{value}'; expected DD/MM/YYYY or YYYY-MM-DD.")
+    raise TypeError(f"Unsupported target_date type: {type(value).__name__}")
+
+
+def run_ingestion_for_date(target_date: Union[date, datetime, str], db: Session = None) -> int:
     """
     Fetches commodity prices for target_date from data.gov.in API resource 35985678-0d79-46b4-9ed6-6f13308a1d24,
     filters for Karnataka, maps market_ids, upserts into mandi_prices, and updates ingestion_state.
     Returns the number of records successfully fetched and upserted.
     """
+    target_date = _coerce_to_date(target_date)
+
     close_db = False
     if db is None:
         db = SessionLocal()
@@ -32,57 +51,71 @@ def run_ingestion_for_date(target_date: date, db: Session = None) -> int:
 
         print(f"Fetching data from data.gov.in for target date: {target_date}...")
 
-        with requests.Session() as session:
-            retry = Retry(
-                total=3,
-                backoff_factor=2,
-                status_forcelist=[429, 500, 502, 503, 504],
-                raise_on_status=False
-            )
-            adapter = HTTPAdapter(max_retries=retry)
-            session.mount("https://", adapter)
-            session.mount("http://", adapter)
-            session.headers.update({"User-Agent": "Mozilla/5.0"})
+        max_retries = 3
+        while True:
+            params = {
+                "api-key": api_key,
+                "format": "json",
+                "limit": limit,
+                "offset": offset,
+                "filters[State]": "Karnataka",
+                "filters[Arrival_Date]": target_date.strftime("%d/%m/%Y"),
+            }
 
-            while True:
-                params = {
-                    "api-key": api_key,
-                    "format": "json",
-                    "limit": limit,
-                    "offset": offset,
-                    "filters[State]": "Karnataka",
-                    "filters[Arrival_Date]": target_date.strftime('%d/%m/%Y')
-                }
-                response = session.get(url, params=params, timeout=(10, 90))
-                response.raise_for_status()
-                data = response.json()
-
-                records = data.get("records", [])
-                total = data.get("total", 0)
-
-                if not records:
+            response = None
+            for attempt in range(1, max_retries + 1):
+                try:
+                    response = requests.get(
+                        url,
+                        params=params,
+                        headers={"User-Agent": "Mozilla/5.0"},
+                        timeout=(10, 90),
+                    )
+                    response.raise_for_status()
                     break
+                except (requests.exceptions.Timeout, requests.exceptions.RequestException) as req_err:
+                    if (
+                        isinstance(req_err, requests.exceptions.HTTPError)
+                        and req_err.response is not None
+                        and req_err.response.status_code not in (429, 500, 502, 503, 504)
+                    ):
+                        raise
+                    if attempt >= max_retries:
+                        raise
+                    backoff_seconds = 2 * attempt
+                    print(
+                        f"Request attempt {attempt}/{max_retries} failed ({req_err}); retrying in {backoff_seconds}s..."
+                    )
+                    time.sleep(backoff_seconds)
 
-                for rec in records:
-                    state = str(rec.get("state") or rec.get("State") or "").strip()
-                    if state.lower() != "karnataka":
+            data = response.json()
+
+            records = data.get("records", [])
+            total = data.get("total", 0)
+
+            if not records:
+                break
+
+            for rec in records:
+                state = str(rec.get("state") or rec.get("State") or "").strip()
+                if state.lower() != "karnataka":
+                    continue
+
+                arr_date_str = str(rec.get("arrival_date") or rec.get("Arrival_Date") or "").strip()
+                arr_date = None
+                for fmt in ("%d/%m/%Y", "%Y-%m-%d", "%d-%m-%Y", "%Y/%m/%d"):
+                    try:
+                        arr_date = datetime.strptime(arr_date_str, fmt).date()
+                        break
+                    except ValueError:
                         continue
 
-                    arr_date_str = str(rec.get("arrival_date") or rec.get("Arrival_Date") or "").strip()
-                    arr_date = None
-                    for fmt in ("%d/%m/%Y", "%Y-%m-%d", "%d-%m-%Y", "%Y/%m/%d"):
-                        try:
-                            arr_date = datetime.strptime(arr_date_str, fmt).date()
-                            break
-                        except ValueError:
-                            continue
+                if arr_date == target_date or arr_date is None:
+                    all_matched_records.append(rec)
 
-                    if arr_date == target_date or arr_date is None:
-                        all_matched_records.append(rec)
-
-                offset += len(records)
-                if offset >= total or len(records) < limit:
-                    break
+            offset += len(records)
+            if offset >= total or len(records) < limit:
+                break
 
         print(f"Found {len(all_matched_records)} matching records for Karnataka on {target_date}.")
 
@@ -166,7 +199,14 @@ def run_ingestion_for_date(target_date: date, db: Session = None) -> int:
         if close_db:
             db.close()
 
-def update_ingestion_state_record(db: Session, target_date: date, status: str, records: int, error: str = None):
+def update_ingestion_state_record(
+    db: Session,
+    target_date: Union[date, datetime, str],
+    status: str,
+    records: int,
+    error: str = None,
+):
+    target_date = _coerce_to_date(target_date)
     state = db.query(IngestionState).filter_by(target_date=target_date).first()
     now_utc = datetime.now(timezone.utc)
     if not state:
