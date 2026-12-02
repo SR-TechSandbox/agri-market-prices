@@ -14,7 +14,7 @@ export default function App() {
   const [pincode, setPincode] = useState<string>('563116');
   const [marketId, setMarketId] = useState<number | undefined>(undefined);
   const [selectedArrivalDate, setSelectedArrivalDate] = useState<string | undefined>(undefined);
-  const [activeTab, setActiveTab] = useState<'market-prices' | 'commodities' | 'ai-assistant'>('ai-assistant');
+  const [activeTab, setActiveTab] = useState<'market-prices' | 'commodities' | 'ai-assistant'>('market-prices');
   const [isFeedbackOpen, setIsFeedbackOpen] = useState<boolean>(false);
   
   const [dashboardData, setDashboardData] = useState<DashboardResponse | null>(null);
@@ -152,16 +152,6 @@ export default function App() {
         {/* Tab Navigation */}
         <div className="flex flex-nowrap overflow-x-auto gap-2 border-b border-gray-200 mb-6">
           <button
-            onClick={() => setActiveTab('ai-assistant')}
-            className={`py-2.5 sm:py-3 px-4 sm:px-6 font-semibold text-sm border-b-2 transition-colors flex items-center gap-2 whitespace-nowrap flex-shrink-0 ${
-              activeTab === 'ai-assistant'
-                ? 'border-emerald-600 text-emerald-800 bg-emerald-50/50 rounded-t-lg'
-                : 'border-transparent text-gray-500 hover:text-gray-800'
-            }`}
-          >
-            ✨ AI Assistant
-          </button>
-          <button
             onClick={() => setActiveTab('market-prices')}
             className={`py-2.5 sm:py-3 px-4 sm:px-6 font-semibold text-sm border-b-2 transition-colors flex items-center gap-2 whitespace-nowrap flex-shrink-0 ${
               activeTab === 'market-prices'
@@ -180,6 +170,16 @@ export default function App() {
             }`}
           >
             🌾 Commodities
+          </button>
+          <button
+            onClick={() => setActiveTab('ai-assistant')}
+            className={`py-2.5 sm:py-3 px-4 sm:px-6 font-semibold text-sm border-b-2 transition-colors flex items-center gap-2 whitespace-nowrap flex-shrink-0 ${
+              activeTab === 'ai-assistant'
+                ? 'border-emerald-600 text-emerald-800 bg-emerald-50/50 rounded-t-lg'
+                : 'border-transparent text-gray-500 hover:text-gray-800'
+            }`}
+          >
+            ✨ AI Assistant
           </button>
         </div>
 
