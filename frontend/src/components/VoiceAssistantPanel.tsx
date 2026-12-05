@@ -419,7 +419,7 @@ const AgentPriceTrendChart: React.FC<AgentPriceTrendChartProps> = ({
       <div className="h-64 w-full">
         {chartData.length === 0 ? (
           <div className="h-full flex items-center justify-center text-xs text-emerald-400 border border-dashed border-emerald-800 rounded-lg">
-            No {AGENT_METRIC_LABELS[metric].toLowerCase()} records available to plot.
+            Price data is currently unavailable for this selection.
           </div>
         ) : (
           <ResponsiveContainer width="100%" height="100%">
@@ -680,8 +680,8 @@ export function VoiceAssistantPanel({ userPincode }: VoiceAssistantPanelProps) {
       setQueryText('');
       setIsEditable(false);
       setStep('idle');
-    } catch (err: any) {
-      setError(err.message || 'Failed to process AI agent query');
+    } catch {
+      setError('Could not fetch price data right now. Please try again in a moment.');
       setStep('idle');
     }
   };
