@@ -148,14 +148,10 @@ def get_price_range_and_comparison(commodity: str, pincode: str, days: int = 60)
 
         start_date = max_date - timedelta(days=days - 1)
 
-        where_comm_sql = (
-            "LOWER(p.commodity) = LOWER(:commodity)"
-            if exact_exists
-            else "p.commodity ILIKE :commodity"
-        )
-        comm_param = clean_comm if exact_exists else f"%{clean_comm}%"
+        exact_commodities = [clean_comm.lower()] if exact_exists else []
+        like_patterns = [] if exact_exists else [f"%{clean_comm}%"]
 
-        query = text(f"""
+        query = text("""
             SELECT m.market_id, m.market_name, m.district_name, m.latitude, m.longitude,
                    p.id, p.arrival_date, p.state, p.district, p.commodity, p.variety, p.grade,
                    p.min_price, p.max_price, p.modal_price,
@@ -165,7 +161,10 @@ def get_price_range_and_comparison(commodity: str, pincode: str, days: int = 60)
                    ) / 1000.0 AS distance_km
             FROM apmc_markets m
             JOIN mandi_prices p ON p.market_name = m.market_name
-            WHERE {where_comm_sql}
+            WHERE (
+                LOWER(p.commodity) = ANY(CAST(:exact_commodities AS TEXT[]))
+                OR p.commodity ILIKE ANY(CAST(:like_patterns AS TEXT[]))
+            )
               AND p.arrival_date >= :start_date
               AND p.arrival_date <= :max_date
             ORDER BY distance_km ASC, p.arrival_date DESC;
@@ -173,7 +172,8 @@ def get_price_range_and_comparison(commodity: str, pincode: str, days: int = 60)
         results = db.execute(query, {
             "lon": lon,
             "lat": lat,
-            "commodity": comm_param,
+            "exact_commodities": exact_commodities,
+            "like_patterns": like_patterns,
             "start_date": start_date,
             "max_date": max_date,
         }).fetchall()
