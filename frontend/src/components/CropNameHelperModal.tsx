@@ -8,7 +8,6 @@ interface CropNameHelperModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSelectCrop: (englishName: string) => void;
-  onAskAiAssistant?: () => void;
 }
 
 const SAMPLE_LOCAL_ONION: Record<LanguageCode, string> = {
@@ -28,7 +27,6 @@ export const CropNameHelperModal: React.FC<CropNameHelperModalProps> = ({
   isOpen,
   onClose,
   onSelectCrop,
-  onAskAiAssistant,
 }) => {
   const { language, t } = useLanguage();
   const [query, setQuery] = useState('');
@@ -156,23 +154,6 @@ export const CropNameHelperModal: React.FC<CropNameHelperModalProps> = ({
             })
           )}
         </div>
-
-        {onAskAiAssistant && (
-          <div className="px-5 py-3 bg-emerald-50/70 border-t border-emerald-100 flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="text-gray-600">{t('cropHelper.fallbackPrompt')}</span>
-            <button
-              type="button"
-              onClick={() => {
-                onClose();
-                onAskAiAssistant();
-              }}
-              className="inline-flex items-center gap-1.5 font-semibold text-emerald-700 hover:text-emerald-900 underline underline-offset-2"
-            >
-              <Sparkles className="h-3.5 w-3.5" />
-              {t('cropHelper.askAiLink')}
-            </button>
-          </div>
-        )}
       </div>
     </div>
   );
@@ -244,7 +225,6 @@ export const CropSearchHint: React.FC<CropSearchHintProps> = ({
         isOpen={isOpen}
         onClose={() => setIsOpen(false)}
         onSelectCrop={onSelectCrop}
-        onAskAiAssistant={onAskAiAssistant}
       />
     </>
   );
