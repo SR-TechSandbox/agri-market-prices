@@ -181,10 +181,12 @@ export const CommodityComparisonView: React.FC<CommodityComparisonViewProps> = (
   const [selectedMetric, setSelectedMetric] = useState<PriceMetric>('modal_price');
   const [historyPrices, setHistoryPrices] = useState<PriceComparisonItem[]>(prices);
   const [loadingHistory, setLoadingHistory] = useState<boolean>(false);
+  const [historyError, setHistoryError] = useState<string | null>(null);
   const [comparedMarkets, setComparedMarkets] = useState<ComparedMarketEntry[]>([]);
 
   useEffect(() => {
     setHistoryPrices(prices);
+    setHistoryError(null);
     setComparedMarkets([]);
   }, [commodity, pincode, prices]);
 
@@ -194,12 +196,15 @@ export const CommodityComparisonView: React.FC<CommodityComparisonViewProps> = (
     const loadHistory = async () => {
       try {
         setLoadingHistory(true);
+        setHistoryError(null);
         const res = await fetchCommodityComparison(commodity, pincode, daysWindow);
         if (!cancelled && res && Array.isArray(res.prices)) {
           setHistoryPrices(res.prices);
         }
       } catch {
-        // Fall back to the initial comparison payload if multi-day history fails
+        if (!cancelled) {
+          setHistoryError('Could not fetch price data right now. Please try again in a moment.');
+        }
       } finally {
         if (!cancelled) {
           setLoadingHistory(false);
@@ -417,7 +422,7 @@ export const CommodityComparisonView: React.FC<CommodityComparisonViewProps> = (
           </div>
         ) : (
           <div className="bg-gray-50 rounded-xl p-5 border border-gray-200 text-gray-500 text-sm flex items-center justify-center">
-            No highest price record available.
+            Price data is currently unavailable for this selection.
           </div>
         )}
 
@@ -449,7 +454,7 @@ export const CommodityComparisonView: React.FC<CommodityComparisonViewProps> = (
           </div>
         ) : (
           <div className="bg-gray-50 rounded-xl p-5 border border-gray-200 text-gray-500 text-sm flex items-center justify-center">
-            No lowest price record available.
+            Price data is currently unavailable for this selection.
           </div>
         )}
       </div>
@@ -604,9 +609,13 @@ export const CommodityComparisonView: React.FC<CommodityComparisonViewProps> = (
             </div>
           )}
 
-          {chartData.length === 0 ? (
+          {historyError ? (
+            <div className="h-full flex items-center justify-center bg-red-50 rounded-lg border border-red-200 px-4 text-sm text-red-800 text-center">
+              {historyError}
+            </div>
+          ) : chartData.length === 0 ? (
             <div className="h-full flex items-center justify-center bg-gray-50 rounded-lg border border-dashed border-gray-200 text-sm text-gray-500">
-              No chart price data available for the selected APMC markets.
+              Price data is currently unavailable for this selection.
             </div>
           ) : chartData.length === 1 ? (
             <ResponsiveContainer width="100%" height="100%">
@@ -744,7 +753,7 @@ export const CommodityComparisonView: React.FC<CommodityComparisonViewProps> = (
               {prices.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="py-8 text-center text-gray-500">
-                    No comparison prices found for {commodity}.
+                    Price data is currently unavailable for this selection.
                   </td>
                 </tr>
               ) : (

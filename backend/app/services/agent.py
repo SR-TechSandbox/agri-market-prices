@@ -245,13 +245,19 @@ def get_price_range_and_comparison(commodity: str, pincode: str, days: int = 60)
                         "variety": variety,
                     }
 
-        return {
+        result_payload = {
             "commodity": commodity,
             "pincode": pincode,
             "prices": prices_items,
             "highest_price": highest_record,
             "lowest_price": lowest_record,
         }
+        if not prices_items:
+            result_payload["status"] = "unavailable"
+            result_payload["message"] = (
+                f"Price data for '{commodity}' is currently unavailable in the system for the requested date range and location."
+            )
+        return result_payload
     finally:
         db.close()
 
@@ -403,6 +409,7 @@ You have access to 4 PostGIS database tools:
 
 You can answer follow-up requests (such as "add date to the table", "filter by market", "show as a chart", or comparing commodities) using either previous conversation context or fresh tool calls as needed.
 Use these tools to fetch accurate real database records. Never hallucinate prices, dates, or distances. Always pass `pincode="{user_pincode}"` when calling `get_commodity_prices` and preserve `distance_km` for each market in `data.prices`.
+Empty-data rule: If any database tool returns 0 rows (an empty list, empty `prices`, or `status: "unavailable"`), state clearly in `summary_text` that price data is currently unavailable in the system for that date or mandi (as synced data may still be updating). NEVER claim that a mandi "did not report prices" or had no arrivals.
 Strict script rule: "summary_text" MUST strictly use the native script of the requested language (Kannada script for `kn`, Telugu script for `te`, English/Latin for `en`) and NEVER Devanagari/Hindi script.
 When writing `summary_text` in Kannada (`kn`) or Telugu (`te`), always use the standard, correctly spelled local-language name for the commodity returned by the database tools (e.g., ಬದನೆಕಾಯಿ for Brinjal). Never copy phonetic misspellings from the user's transcript into `summary_text`, and do not append English parentheticals like `(Brinjal)`—keep the sentence natural and readable in the target language.
 {prototype_instruction}
@@ -472,10 +479,24 @@ Respond ONLY with a valid JSON object (no markdown fences or extra text) contain
                     else:
                         res = {"error": f"Unknown function {func_name}"}
 
+                    if (isinstance(res, list) and len(res) == 0) or (
+                        isinstance(res, dict) and "prices" in res and not res["prices"]
+                    ):
+                        func_response_payload = {
+                            "result": res,
+                            "status": "unavailable",
+                            "message": (
+                                "Price data is currently unavailable in the system for that date/mandi. "
+                                "Inform the user that price data is currently unavailable rather than claiming the mandi did not report prices."
+                            ),
+                        }
+                    else:
+                        func_response_payload = {"result": res}
+
                     response_parts.append(
                         types.Part.from_function_response(
                             name=func_name,
-                            response={"result": res}
+                            response=func_response_payload,
                         )
                     )
                 contents.append(
@@ -512,7 +533,7 @@ Respond ONLY with a valid JSON object (no markdown fences or extra text) contain
                 "data": enriched_data,
             }
 
-        fallback_summary = text_resp or "No response generated from Gemini."
+        fallback_summary = text_resp or "Price data is currently unavailable for this selection. Please try again in a moment."
         if prototype_reached and "prototype" not in fallback_summary.lower():
             fallback_summary = fallback_summary.rstrip(".") + ". Prototype Notice: The application is currently in pilot/prototype mode. Please start a fresh conversation."
 
@@ -523,7 +544,7 @@ Respond ONLY with a valid JSON object (no markdown fences or extra text) contain
             "data": {"query": query_text, "raw_text": text_resp},
         }
     except Exception as e:
-        err_msg = f"Error processing query with Gemini AI: {str(e)}"
+        err_msg = "Could not fetch price data right now. Please try again in a moment."
         if prototype_reached and "prototype" not in err_msg.lower():
             err_msg += " Prototype Notice: The application is currently in pilot/prototype mode. Please start a fresh conversation."
         return {

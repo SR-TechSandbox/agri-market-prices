@@ -166,6 +166,20 @@ def run_ingestion_for_date(target_date: Union[date, datetime, str], db: Session 
                 "modal_price": modal_price
             })
 
+        # Deduplicate batch on uq_mandi_price_record columns, keeping the last occurrence
+        deduped = {}
+        for row in batch:
+            key = (
+                row["arrival_date"],
+                row["district"],
+                row["market_name"],
+                row["commodity"],
+                row["variety"],
+                row["grade"],
+            )
+            deduped[key] = row
+        batch = list(deduped.values())
+
         # Upsert in batches
         batch_size = 1000
         total_inserted = 0

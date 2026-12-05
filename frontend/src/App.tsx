@@ -73,8 +73,8 @@ export default function App() {
 
       const data = await fetchDashboard(pin, mId, arrDate);
       setDashboardData(data);
-    } catch (err: any) {
-      setError(err.message || 'Failed to load dashboard data');
+    } catch {
+      setError('Could not fetch price data right now. Please try again in a moment.');
     } finally {
       setLoading(false);
     }
@@ -104,8 +104,10 @@ export default function App() {
       const currentPin = dashboardData?.resolved_market?.pincode || pincode;
       const compData = await fetchCommodityComparison(commodity, currentPin, 1);
       setComparisonData(compData);
-    } catch (err: any) {
-      setError(err.message || 'Failed to load commodity comparison');
+    } catch {
+      setError('Could not fetch price data right now. Please try again in a moment.');
+      setSelectedCommodity(null);
+      setComparisonData(null);
     } finally {
       setLoading(false);
     }

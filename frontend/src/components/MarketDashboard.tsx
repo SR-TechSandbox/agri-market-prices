@@ -163,10 +163,10 @@ export const MarketDashboard: React.FC<MarketDashboardProps> = ({ data, onSelect
                     <td colSpan={6} className="py-10 px-4 text-center">
                       <div className="max-w-md mx-auto space-y-2">
                         <p className="text-sm font-medium text-gray-700">
-                          No prices were reported at <strong>{resolved_market.market_name}</strong> on <strong>{arrival_date}</strong>.
+                          Price data is currently unavailable for <strong>{resolved_market.market_name}</strong> on <strong>{arrival_date}</strong>.
                         </p>
                         <p className="text-xs text-gray-500">
-                          Try choosing another date in the calendar picker (mandis may be closed on weekends or holidays).
+                          We couldn&apos;t find synced data for this date—the data may still be updating or the mandi may have been closed. Try selecting another date.
                         </p>
                         {available_arrival_dates && available_arrival_dates.length > 0 && available_arrival_dates[0] !== arrival_date && (
                           <button
@@ -175,7 +175,7 @@ export const MarketDashboard: React.FC<MarketDashboardProps> = ({ data, onSelect
                             className="mt-1 inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-lg text-xs font-semibold transition-colors"
                           >
                             <Calendar className="h-3.5 w-3.5" />
-                            Jump to latest reported date ({available_arrival_dates[0]})
+                            Jump to latest available date ({available_arrival_dates[0]})
                           </button>
                         )}
                       </div>
@@ -247,7 +247,7 @@ export const MarketDashboard: React.FC<MarketDashboardProps> = ({ data, onSelect
           <div className="max-h-[500px] overflow-y-auto space-y-1 pr-1">
             {available_commodities.length === 0 ? (
               <p className="text-xs text-gray-400 py-3 text-center">
-                No commodities reported on {arrival_date}.
+                Price data is currently unavailable for this selection.
               </p>
             ) : (
               available_commodities.map((comm) => (

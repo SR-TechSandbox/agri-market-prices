@@ -217,8 +217,8 @@ export const CommoditiesExplorer: React.FC<CommoditiesExplorerProps> = ({ userPi
       if (defaultCommodity) {
         setSelectedCommodity((prev) => prev || defaultCommodity);
       }
-    } catch (err: any) {
-      setCategoriesError(err.message || 'Failed to load commodity categories');
+    } catch {
+      setCategoriesError('Could not fetch price data right now. Please try again in a moment.');
     } finally {
       setLoadingCategories(false);
     }
@@ -241,9 +241,9 @@ export const CommoditiesExplorer: React.FC<CommoditiesExplorerProps> = ({ userPi
           setTopMarketsData(res);
           setHiddenMarkets(new Set());
         }
-      } catch (err: any) {
+      } catch {
         if (!cancelled) {
-          setTopMarketsError(err.message || `Failed to load 15-day top markets for ${selectedCommodity}`);
+          setTopMarketsError('Could not fetch price data right now. Please try again in a moment.');
           setTopMarketsData(null);
         }
       } finally {
@@ -493,7 +493,7 @@ export const CommoditiesExplorer: React.FC<CommoditiesExplorerProps> = ({ userPi
               className="w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-lg text-sm font-semibold text-emerald-900 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 disabled:opacity-50"
             >
               {commoditiesInCategory.length === 0 ? (
-                <option value="">No commodities available</option>
+                <option value="">Price data is currently unavailable</option>
               ) : (
                 commoditiesInCategory.map((comm) => (
                   <option key={comm} value={comm}>
@@ -551,7 +551,7 @@ export const CommoditiesExplorer: React.FC<CommoditiesExplorerProps> = ({ userPi
               </div>
             ) : chartData.length === 0 || seriesMeta.length === 0 ? (
               <div className="h-64 flex items-center justify-center bg-gray-50 rounded-lg border border-dashed border-gray-200 text-sm text-gray-500">
-                No 15-day market trend data available for {selectedCommodity}.
+                Price data is currently unavailable for this selection.
               </div>
             ) : (
               <div className="h-80 w-full">
@@ -666,9 +666,14 @@ export const CommoditiesExplorer: React.FC<CommoditiesExplorerProps> = ({ userPi
                 <Loader2 className="h-4 w-4 animate-spin" />
                 Checking nearby APMC markets within 100 km of {activePincode}...
               </div>
+            ) : topMarketsError ? (
+              <div className="p-4 m-4 bg-red-50 border border-red-200 rounded-lg flex items-center gap-2 text-xs text-red-800">
+                <AlertCircle className="h-4 w-4 text-red-600 flex-shrink-0" />
+                <span>{topMarketsError}</span>
+              </div>
             ) : !topMarketsData?.nearby_best_markets || topMarketsData.nearby_best_markets.length === 0 ? (
               <div className="p-6 text-center text-sm text-gray-600 bg-gray-50/70">
-                No additional APMC markets within 100 km reporting this commodity.
+                Price data is currently unavailable for this selection.
               </div>
             ) : (
               <div className="overflow-x-auto">

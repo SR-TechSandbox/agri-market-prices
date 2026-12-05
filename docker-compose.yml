@@ -47,6 +47,7 @@ services:
       - DATABASE_URL=postgresql+psycopg2://postgres:postgres@db:5432/agri_market
       - DATA_GOV_API_KEY=${DATA_GOV_API_KEY}
       - GEMINI_API_KEY=${GEMINI_API_KEY}
+      - PYTHONUNBUFFERED=1
     volumes:
       - ./backend:/app
       - ./data:/data

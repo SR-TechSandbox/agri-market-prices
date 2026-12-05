@@ -273,7 +273,7 @@ def get_commodity_comparison(
     ).scalar()
 
     if not max_date_query:
-        raise HTTPException(status_code=404, detail=f"No price records found for commodity '{commodity}'")
+        raise HTTPException(status_code=404, detail=f"Price data is currently unavailable for commodity '{commodity}'.")
 
     start_date = max_date_query - timedelta(days=days - 1)
 
@@ -646,7 +646,7 @@ def get_commodity_top_markets(
         if not like_row:
             raise HTTPException(
                 status_code=404,
-                detail=f"No price records found for commodity '{commodity}'",
+                detail=f"Price data is currently unavailable for commodity '{commodity}'.",
             )
         resolved_commodity = like_row[0]
         comm_filter = MandiPrice.commodity.ilike(f"%{clean_comm}%")
@@ -663,7 +663,7 @@ def get_commodity_top_markets(
     if not target_dates:
         raise HTTPException(
             status_code=404,
-            detail=f"No price records found for commodity '{commodity}'",
+            detail=f"Price data is currently unavailable for commodity '{commodity}'.",
         )
 
     records = (
