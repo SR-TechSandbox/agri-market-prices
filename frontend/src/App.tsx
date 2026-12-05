@@ -8,9 +8,11 @@ import { CommoditiesExplorer } from './components/CommoditiesExplorer';
 import { FeedbackModal } from './components/FeedbackModal';
 import { fetchDashboard, fetchCommodityComparison, recordVisit, getMetrics } from './services/api';
 import { DashboardResponse, CommodityComparisonResponse } from './types';
+import { useLanguage } from './context/LanguageContext';
 import { AlertCircle, Loader2, MessageSquare } from 'lucide-react';
 
 export default function App() {
+  const { t } = useLanguage();
   const [pincode, setPincode] = useState<string>('563116');
   const [marketId, setMarketId] = useState<number | undefined>(undefined);
   const [selectedArrivalDate, setSelectedArrivalDate] = useState<string | undefined>(undefined);
@@ -74,7 +76,7 @@ export default function App() {
       const data = await fetchDashboard(pin, mId, arrDate);
       setDashboardData(data);
     } catch {
-      setError('Could not fetch price data right now. Please try again in a moment.');
+      setError(t('common.fetchError'));
     } finally {
       setLoading(false);
     }
@@ -105,7 +107,7 @@ export default function App() {
       const compData = await fetchCommodityComparison(commodity, currentPin, 1);
       setComparisonData(compData);
     } catch {
-      setError('Could not fetch price data right now. Please try again in a moment.');
+      setError(t('common.fetchError'));
       setSelectedCommodity(null);
       setComparisonData(null);
     } finally {
@@ -125,17 +127,17 @@ export default function App() {
       <div className="sticky top-0 z-50 bg-emerald-950 text-amber-200 border-b border-emerald-700 py-2 shadow-sm">
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-center gap-x-3 gap-y-1 px-3 text-xs font-medium uppercase tracking-wider">
           <span className="flex items-center gap-1.5 whitespace-nowrap">
-            <span>Page Hits:</span>
+            <span>{t('metrics.pageHits')}</span>
             <strong className="text-amber-100 font-bold text-xs sm:text-sm">{metrics?.page_hits ?? '...'}</strong>
           </span>
           <span className="text-amber-500">•</span>
           <span className="flex items-center gap-1.5 whitespace-nowrap">
-            <span>Requests Served:</span>
+            <span>{t('metrics.requestsServed')}</span>
             <strong className="text-amber-100 font-bold text-xs sm:text-sm">{metrics?.requests_served ?? '...'}</strong>
           </span>
           <span className="text-amber-500">•</span>
           <span className="flex items-center gap-1.5 whitespace-nowrap">
-            <span>Unique Visitors:</span>
+            <span>{t('metrics.uniqueVisitors')}</span>
             <strong className="text-amber-100 font-bold text-xs sm:text-sm">{metrics?.unique_visitors ?? '...'}</strong>
           </span>
         </div>
@@ -152,36 +154,39 @@ export default function App() {
         />
 
         {/* Tab Navigation */}
-        <div className="flex flex-nowrap overflow-x-auto gap-2 border-b border-gray-200 mb-6">
+        <div className="grid grid-cols-3 sm:flex sm:flex-wrap gap-1.5 sm:gap-2 border-b border-gray-200 mb-6">
           <button
             onClick={() => setActiveTab('market-prices')}
-            className={`py-2.5 sm:py-3 px-4 sm:px-6 font-semibold text-sm border-b-2 transition-colors flex items-center gap-2 whitespace-nowrap flex-shrink-0 ${
+            className={`py-2.5 sm:py-3 px-2 sm:px-6 font-semibold text-xs sm:text-sm border-b-2 transition-colors flex items-center justify-center gap-1.5 sm:gap-2 text-center leading-snug break-words min-w-0 ${
               activeTab === 'market-prices'
                 ? 'border-emerald-600 text-emerald-800 bg-emerald-50/50 rounded-t-lg'
                 : 'border-transparent text-gray-500 hover:text-gray-800'
             }`}
           >
-            📊 APMC Mandi market
+            <span>📊</span>
+            <span>{t('tabs.mandiRate')}</span>
           </button>
           <button
             onClick={() => setActiveTab('commodities')}
-            className={`py-2.5 sm:py-3 px-4 sm:px-6 font-semibold text-sm border-b-2 transition-colors flex items-center gap-2 whitespace-nowrap flex-shrink-0 ${
+            className={`py-2.5 sm:py-3 px-2 sm:px-6 font-semibold text-xs sm:text-sm border-b-2 transition-colors flex items-center justify-center gap-1.5 sm:gap-2 text-center leading-snug break-words min-w-0 ${
               activeTab === 'commodities'
                 ? 'border-emerald-600 text-emerald-800 bg-emerald-50/50 rounded-t-lg'
                 : 'border-transparent text-gray-500 hover:text-gray-800'
             }`}
           >
-            🌾 Commodities
+            <span>🌾</span>
+            <span>{t('tabs.crops')}</span>
           </button>
           <button
             onClick={() => setActiveTab('ai-assistant')}
-            className={`py-2.5 sm:py-3 px-4 sm:px-6 font-semibold text-sm border-b-2 transition-colors flex items-center gap-2 whitespace-nowrap flex-shrink-0 ${
+            className={`py-2.5 sm:py-3 px-2 sm:px-6 font-semibold text-xs sm:text-sm border-b-2 transition-colors flex items-center justify-center gap-1.5 sm:gap-2 text-center leading-snug break-words min-w-0 ${
               activeTab === 'ai-assistant'
                 ? 'border-emerald-600 text-emerald-800 bg-emerald-50/50 rounded-t-lg'
                 : 'border-transparent text-gray-500 hover:text-gray-800'
             }`}
           >
-            ✨ AI Assistant
+            <span>✨</span>
+            <span>{t('tabs.aiAssistant')}</span>
           </button>
         </div>
 
@@ -189,7 +194,7 @@ export default function App() {
           <div className="bg-red-50 border border-red-200 rounded-xl p-4 mb-6 flex items-center gap-3 text-red-800">
             <AlertCircle className="h-5 w-5 flex-shrink-0 text-red-600" />
             <div className="text-sm">
-              <strong className="font-semibold">Error: </strong> {error}
+              <strong className="font-semibold">{t('common.errorPrefix')} </strong> {error}
             </div>
           </div>
         )}
@@ -197,11 +202,14 @@ export default function App() {
         {activeTab === 'ai-assistant' ? (
           <VoiceAssistantPanel userPincode={currentPinForAgent} />
         ) : activeTab === 'commodities' ? (
-          <CommoditiesExplorer userPincode={currentPinForAgent} />
+          <CommoditiesExplorer
+            userPincode={currentPinForAgent}
+            onOpenAiAssistant={() => setActiveTab('ai-assistant')}
+          />
         ) : loading && !dashboardData ? (
           <div className="flex flex-col items-center justify-center py-20 text-emerald-700">
             <Loader2 className="h-10 w-10 animate-spin mb-3" />
-            <p className="text-sm font-medium">Loading APMC market data & geospatial prices...</p>
+            <p className="text-sm font-medium">{t('common.loadingDashboard')}</p>
           </div>
         ) : selectedCommodity && comparisonData ? (
           <CommodityComparisonView
@@ -213,12 +221,13 @@ export default function App() {
             data={dashboardData}
             onSelectCommodity={handleSelectCommodity}
             onSelectDate={handleSelectDate}
+            onOpenAiAssistant={() => setActiveTab('ai-assistant')}
           />
         ) : null}
       </main>
 
       <footer className="bg-white border-t border-gray-200 py-4 mt-12 text-center text-xs text-gray-500 px-4">
-        <p>Karnataka APMC Mandi Price & Voice Analytics Platform • Open Source MIT License</p>
+        <p>{t('footer.tagline')}</p>
         <p className="mt-1">
           Data sources: AGMARKNET via <span className="font-medium text-gray-600">data.gov.in</span>{' '}
           (GODL-India, Resource ID: <code className="text-[11px] text-gray-600">35985678-0d79-46b4-9ed6-6f13308a1d24</code>), OpenStreetMap (ODbL), India Post.
@@ -233,7 +242,7 @@ export default function App() {
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 hover:text-emerald-900 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-3 py-1 rounded-full transition-colors"
           >
             <MessageSquare className="h-3.5 w-3.5" />
-            Share Feedback
+            {t('header.shareFeedback')}
           </button>
         </div>
       </footer>

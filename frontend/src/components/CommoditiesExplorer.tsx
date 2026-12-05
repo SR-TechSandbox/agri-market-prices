@@ -6,6 +6,8 @@ import {
   TopMarketSummary,
 } from '../types';
 import { fetchCommodityCategories, fetchCommodityTopMarkets } from '../services/api';
+import { useLanguage } from '../context/LanguageContext';
+import { CropSearchHint } from './CropNameHelperModal';
 import {
   AlertCircle,
   Building2,
@@ -180,9 +182,11 @@ const ExplorerChartTooltip: React.FC<ExplorerTooltipProps> = ({
 
 interface CommoditiesExplorerProps {
   userPincode?: string;
+  onOpenAiAssistant?: () => void;
 }
 
-export const CommoditiesExplorer: React.FC<CommoditiesExplorerProps> = ({ userPincode }) => {
+export const CommoditiesExplorer: React.FC<CommoditiesExplorerProps> = ({ userPincode, onOpenAiAssistant }) => {
+  const { t } = useLanguage();
   const [categoriesData, setCategoriesData] = useState<CommodityCategoriesResponse | null>(null);
   const [loadingCategories, setLoadingCategories] = useState<boolean>(true);
   const [categoriesError, setCategoriesError] = useState<string | null>(null);
@@ -218,7 +222,7 @@ export const CommoditiesExplorer: React.FC<CommoditiesExplorerProps> = ({ userPi
         setSelectedCommodity((prev) => prev || defaultCommodity);
       }
     } catch {
-      setCategoriesError('Could not fetch price data right now. Please try again in a moment.');
+      setCategoriesError(t('common.fetchError'));
     } finally {
       setLoadingCategories(false);
     }
@@ -243,7 +247,7 @@ export const CommoditiesExplorer: React.FC<CommoditiesExplorerProps> = ({ userPi
         }
       } catch {
         if (!cancelled) {
-          setTopMarketsError('Could not fetch price data right now. Please try again in a moment.');
+          setTopMarketsError(t('common.fetchError'));
           setTopMarketsData(null);
         }
       } finally {
@@ -411,7 +415,7 @@ export const CommoditiesExplorer: React.FC<CommoditiesExplorerProps> = ({ userPi
     return (
       <div className="flex flex-col items-center justify-center py-20 text-emerald-700 bg-white rounded-xl shadow-md border border-emerald-100">
         <Loader2 className="h-9 w-9 animate-spin mb-3" />
-        <p className="text-sm font-medium">Loading commodity categories across Karnataka APMCs...</p>
+        <p className="text-sm font-medium">{t('crops.loadingCategories')}</p>
       </div>
     );
   }
@@ -422,7 +426,7 @@ export const CommoditiesExplorer: React.FC<CommoditiesExplorerProps> = ({ userPi
         <div className="flex items-center gap-3">
           <AlertCircle className="h-5 w-5 text-red-600 flex-shrink-0" />
           <div className="text-sm">
-            <strong className="font-semibold">Error: </strong>
+            <strong className="font-semibold">{t('common.errorPrefix')} </strong>
             {categoriesError}
           </div>
         </div>
@@ -431,11 +435,33 @@ export const CommoditiesExplorer: React.FC<CommoditiesExplorerProps> = ({ userPi
           onClick={loadCategories}
           className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-red-100 hover:bg-red-200 text-red-900 rounded-lg text-xs font-semibold transition-colors"
         >
-          <RotateCcw className="h-3.5 w-3.5" /> Retry
+          <RotateCcw className="h-3.5 w-3.5" /> {t('common.retry')}
         </button>
       </div>
     );
   }
+
+  const handleHelperSelectCrop = (englishName: string) => {
+    if (!categoriesData) return;
+    const allComms = Array.from(new Set(categoriesData.categories.flatMap((g) => g.commodities)));
+    const lower = englishName.toLowerCase();
+    const match =
+      allComms.find((c) => c.toLowerCase() === lower) ||
+      allComms.find((c) => c.toLowerCase().includes(lower) || lower.includes(c.toLowerCase()));
+
+    if (match) {
+      if (!commoditiesInCategory.includes(match)) {
+        setSelectedCategory('ALL');
+      }
+      setSelectedCommodity(match);
+    }
+  };
+
+  const metricButtonLabel = (m: ExplorerMetric) => {
+    if (m === 'modal_price') return t('crops.metricModal');
+    if (m === 'min_price') return t('crops.metricMin');
+    return t('crops.metricMax');
+  };
 
   return (
     <div className="space-y-4 sm:space-y-5">
@@ -444,10 +470,10 @@ export const CommoditiesExplorer: React.FC<CommoditiesExplorerProps> = ({ userPi
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm sm:text-base font-bold text-gray-800 flex items-center gap-2">
             <Sprout className="h-4 w-4 sm:h-5 sm:w-5 text-emerald-600" />
-            Commodity Explorer
+            {t('crops.explorerTitle')}
           </h2>
           <span className="text-[11px] bg-emerald-50 text-emerald-800 px-2.5 py-0.5 rounded-full border border-emerald-200 font-medium">
-            {categoriesData?.total_commodities ?? 0} commodities
+            {t('crops.commoditiesCount', { count: categoriesData?.total_commodities ?? 0 })}
           </span>
         </div>
 
@@ -455,17 +481,17 @@ export const CommoditiesExplorer: React.FC<CommoditiesExplorerProps> = ({ userPi
           {/* Category Dropdown */}
           <div>
             <label htmlFor="commodity-category-select" className="block text-[11px] font-semibold text-gray-600 uppercase tracking-wider mb-1">
-              Category
+              {t('crops.categoryLabel')}
             </label>
             <select
               id="commodity-category-select"
-              aria-label="Category"
+              aria-label={t('crops.categoryLabel')}
               value={selectedCategory}
               onChange={(e) => handleCategoryChange(e.target.value)}
               className="w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-lg text-sm font-medium text-gray-800 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500"
             >
               <option value="ALL">
-                All Categories ({categoriesData?.total_commodities ?? 0})
+                {t('crops.allCategories', { count: categoriesData?.total_commodities ?? 0 })}
               </option>
               {categoryOptions.map((group) => (
                 <option
@@ -482,18 +508,18 @@ export const CommoditiesExplorer: React.FC<CommoditiesExplorerProps> = ({ userPi
           {/* Commodity Dropdown */}
           <div>
             <label htmlFor="commodity-select" className="block text-[11px] font-semibold text-gray-600 uppercase tracking-wider mb-1">
-              Commodity ({commoditiesInCategory.length})
+              {t('crops.commodityLabel', { count: commoditiesInCategory.length })}
             </label>
             <select
               id="commodity-select"
-              aria-label="Commodity"
+              aria-label={t('crops.commodityLabel', { count: commoditiesInCategory.length })}
               value={selectedCommodity || ''}
               onChange={(e) => setSelectedCommodity(e.target.value || null)}
               disabled={commoditiesInCategory.length === 0}
               className="w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-lg text-sm font-semibold text-emerald-900 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 disabled:opacity-50"
             >
               {commoditiesInCategory.length === 0 ? (
-                <option value="">Price data is currently unavailable</option>
+                <option value="">{t('crops.noCommoditiesOption')}</option>
               ) : (
                 commoditiesInCategory.map((comm) => (
                   <option key={comm} value={comm}>
@@ -502,6 +528,10 @@ export const CommoditiesExplorer: React.FC<CommoditiesExplorerProps> = ({ userPi
                 ))
               )}
             </select>
+            <CropSearchHint
+              onSelectCrop={handleHelperSelectCrop}
+              onAskAiAssistant={onOpenAiAssistant}
+            />
           </div>
         </div>
       </div>
@@ -514,10 +544,10 @@ export const CommoditiesExplorer: React.FC<CommoditiesExplorerProps> = ({ userPi
               <div>
                 <h3 className="text-base font-bold text-gray-800 flex items-center gap-2">
                   <TrendingUp className="h-4 w-4 text-emerald-600" />
-                  15-Day Top 5 APMC Price Trend: <span className="text-emerald-700">{topMarketsData?.commodity || selectedCommodity}</span>
+                  {t('crops.trendTitle')} <span className="text-emerald-700">{topMarketsData?.commodity || selectedCommodity}</span>
                 </h3>
                 <p className="text-xs text-gray-500">
-                  Top 5 APMC markets ranked by latest modal price & reporting frequency over the last {topMarketsData?.dates.length ?? 15} arrival dates
+                  {t('crops.trendSubtitle', { count: topMarketsData?.dates.length ?? 15 })}
                 </p>
               </div>
 
@@ -533,7 +563,7 @@ export const CommoditiesExplorer: React.FC<CommoditiesExplorerProps> = ({ userPi
                         : 'text-gray-600 hover:text-gray-900'
                     }`}
                   >
-                    {METRIC_LABELS[m].replace(' Price', '')}
+                    {metricButtonLabel(m)}
                   </button>
                 ))}
               </div>
@@ -542,7 +572,7 @@ export const CommoditiesExplorer: React.FC<CommoditiesExplorerProps> = ({ userPi
             {loadingTopMarkets ? (
               <div className="h-72 flex flex-col items-center justify-center text-emerald-700">
                 <Loader2 className="h-8 w-8 animate-spin mb-2" />
-                <p className="text-xs font-medium">Loading 15-day trend for {selectedCommodity}...</p>
+                <p className="text-xs font-medium">{t('crops.loadingTrend', { commodity: selectedCommodity })}</p>
               </div>
             ) : topMarketsError ? (
               <div className="bg-red-50 border border-red-200 rounded-lg p-4 flex items-center gap-2 text-xs text-red-800">
@@ -551,7 +581,7 @@ export const CommoditiesExplorer: React.FC<CommoditiesExplorerProps> = ({ userPi
               </div>
             ) : chartData.length === 0 || seriesMeta.length === 0 ? (
               <div className="h-64 flex items-center justify-center bg-gray-50 rounded-lg border border-dashed border-gray-200 text-sm text-gray-500">
-                Price data is currently unavailable for this selection.
+                {t('common.dataUnavailableSelection')}
               </div>
             ) : (
               <div className="h-80 w-full">
@@ -621,16 +651,16 @@ export const CommoditiesExplorer: React.FC<CommoditiesExplorerProps> = ({ userPi
               <div>
                 <h4 className="text-sm font-semibold text-gray-800 flex items-center gap-2">
                   <MapPin className="h-4 w-4 text-emerald-600" />
-                  Best Selling Prices Within 100 km (Next Up to 5 APMCs)
+                  {t('crops.nearbyTitle')}
                 </h4>
                 <p className="text-xs text-gray-500">
-                  Additional nearby APMC markets ranked by latest modal price (excluding top 5 statewide markets)
+                  {t('crops.nearbySubtitle')}
                 </p>
               </div>
 
               <div className="flex items-center gap-2">
                 <label htmlFor="commodities-pincode-input" className="text-xs font-medium text-gray-600 whitespace-nowrap">
-                  Pincode:
+                  {t('crops.pincodeLabel')}
                 </label>
                 <div className="relative flex items-center">
                   <input
@@ -639,15 +669,15 @@ export const CommoditiesExplorer: React.FC<CommoditiesExplorerProps> = ({ userPi
                     maxLength={6}
                     value={pincodeInput}
                     onChange={(e) => setPincodeInput(e.target.value.replace(/\D/g, ''))}
-                    placeholder="6-digit pincode"
+                    placeholder={t('crops.pincodePlaceholder')}
                     className="w-36 pl-3 pr-7 py-1.5 bg-gray-50 border border-gray-300 rounded-lg text-xs font-medium text-gray-800 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500"
                   />
                   {pincodeInput && (
                     <button
                       type="button"
                       onClick={() => setPincodeInput('')}
-                      aria-label="Clear pincode"
-                      title="Clear pincode"
+                      aria-label={t('crops.clearPincode')}
+                      title={t('crops.clearPincode')}
                       className="absolute right-1.5 p-0.5 text-gray-400 hover:text-gray-700"
                     >
                       <X className="h-3.5 w-3.5" />
@@ -659,12 +689,12 @@ export const CommoditiesExplorer: React.FC<CommoditiesExplorerProps> = ({ userPi
 
             {!activePincode ? (
               <div className="p-6 text-center text-sm text-gray-600 bg-gray-50/70">
-                Enter a 6-digit pincode to see nearby APMC markets within 100 km.
+                {t('crops.enterPincodePrompt')}
               </div>
             ) : loadingTopMarkets ? (
               <div className="p-6 flex items-center justify-center gap-2 text-xs text-emerald-700">
                 <Loader2 className="h-4 w-4 animate-spin" />
-                Checking nearby APMC markets within 100 km of {activePincode}...
+                {t('crops.checkingNearby', { pincode: activePincode })}
               </div>
             ) : topMarketsError ? (
               <div className="p-4 m-4 bg-red-50 border border-red-200 rounded-lg flex items-center gap-2 text-xs text-red-800">
@@ -673,20 +703,20 @@ export const CommoditiesExplorer: React.FC<CommoditiesExplorerProps> = ({ userPi
               </div>
             ) : !topMarketsData?.nearby_best_markets || topMarketsData.nearby_best_markets.length === 0 ? (
               <div className="p-6 text-center text-sm text-gray-600 bg-gray-50/70">
-                Price data is currently unavailable for this selection.
+                {t('common.dataUnavailableSelection')}
               </div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-sm">
                   <thead>
                     <tr className="bg-gray-50 text-gray-600 text-xs uppercase tracking-wider border-b border-gray-200">
-                      <th className="py-3 px-4 font-semibold">APMC Market</th>
-                      <th className="py-3 px-4 font-semibold">District</th>
-                      <th className="py-3 px-4 font-semibold">Distance (km)</th>
-                      <th className="py-3 px-4 font-semibold">Latest Date</th>
-                      <th className="py-3 px-4 font-semibold text-right">Min Price</th>
-                      <th className="py-3 px-4 font-semibold text-right">Max Price</th>
-                      <th className="py-3 px-4 font-semibold text-right">Modal Price (₹/Quintal)</th>
+                      <th className="py-3 px-4 font-semibold">{t('crops.colMarket')}</th>
+                      <th className="py-3 px-4 font-semibold">{t('crops.colDistrict')}</th>
+                      <th className="py-3 px-4 font-semibold">{t('crops.colDistanceKm')}</th>
+                      <th className="py-3 px-4 font-semibold">{t('crops.colLatestDate')}</th>
+                      <th className="py-3 px-4 font-semibold text-right">{t('crops.colMinPrice')}</th>
+                      <th className="py-3 px-4 font-semibold text-right">{t('crops.colMaxPrice')}</th>
+                      <th className="py-3 px-4 font-semibold text-right">{t('crops.colModalQuintal')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100">
@@ -728,14 +758,14 @@ export const CommoditiesExplorer: React.FC<CommoditiesExplorerProps> = ({ userPi
                 <div>
                   <h4 className="text-sm font-semibold text-gray-800 flex items-center gap-2">
                     <Building2 className="h-4 w-4 text-emerald-600" />
-                    Top 5 APMC Markets Summary ({topMarketsData.commodity})
+                    {t('crops.summaryTitle', { commodity: topMarketsData.commodity })}
                   </h4>
                   <p className="text-xs text-gray-500">
-                    Ranked by latest modal price and 15-day reporting frequency
+                    {t('crops.summarySubtitle')}
                   </p>
                 </div>
                 <span className="text-xs bg-emerald-50 text-emerald-800 px-2.5 py-1 rounded-full font-medium border border-emerald-200">
-                  {topMarketsData.dates.length} day window
+                  {t('crops.dayWindow', { count: topMarketsData.dates.length })}
                 </span>
               </div>
 
@@ -743,13 +773,13 @@ export const CommoditiesExplorer: React.FC<CommoditiesExplorerProps> = ({ userPi
                 <table className="w-full text-left border-collapse text-sm">
                   <thead>
                     <tr className="bg-gray-50 text-gray-600 text-xs uppercase tracking-wider border-b border-gray-200">
-                      <th className="py-3 px-4 font-semibold">APMC Market</th>
-                      <th className="py-3 px-4 font-semibold">District</th>
-                      <th className="py-3 px-4 font-semibold text-right">Latest Min (₹/Q)</th>
-                      <th className="py-3 px-4 font-semibold text-right">Latest Modal (₹/Q)</th>
-                      <th className="py-3 px-4 font-semibold text-right">Latest Max (₹/Q)</th>
-                      <th className="py-3 px-4 font-semibold text-center">Reporting Days</th>
-                      <th className="py-3 px-4 font-semibold">Latest Date</th>
+                      <th className="py-3 px-4 font-semibold">{t('crops.colMarket')}</th>
+                      <th className="py-3 px-4 font-semibold">{t('crops.colDistrict')}</th>
+                      <th className="py-3 px-4 font-semibold text-right">{t('crops.colLatestMin')}</th>
+                      <th className="py-3 px-4 font-semibold text-right">{t('crops.colLatestModal')}</th>
+                      <th className="py-3 px-4 font-semibold text-right">{t('crops.colLatestMax')}</th>
+                      <th className="py-3 px-4 font-semibold text-center">{t('crops.colReportingDays')}</th>
+                      <th className="py-3 px-4 font-semibold">{t('crops.colLatestDate')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100">

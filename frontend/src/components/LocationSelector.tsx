@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { MapPin, Building, Search, RotateCcw } from 'lucide-react';
 import { fetchDistricts, fetchMarkets } from '../services/api';
 import { Market } from '../types';
+import { useLanguage } from '../context/LanguageContext';
 
 interface LocationSelectorProps {
   onSelectByPincode: (pincode: string) => void;
@@ -16,6 +17,7 @@ export const LocationSelector: React.FC<LocationSelectorProps> = ({
   currentPincode,
   currentMarketId
 }) => {
+  const { t } = useLanguage();
   const [mode, setMode] = useState<'pincode' | 'market'>('pincode');
   const [pincodeInput, setPincodeInput] = useState(currentPincode || '563116');
   
@@ -69,7 +71,7 @@ export const LocationSelector: React.FC<LocationSelectorProps> = ({
     if (pincodeInput.trim().length === 6) {
       onSelectByPincode(pincodeInput.trim());
     } else {
-      alert('Please enter a valid 6-digit Karnataka pincode.');
+      alert(t('location.invalidPincode'));
     }
   };
 
@@ -95,22 +97,22 @@ export const LocationSelector: React.FC<LocationSelectorProps> = ({
         <div>
           <h2 className="text-lg font-semibold text-gray-800 flex items-center gap-2">
             <MapPin className="h-5 w-5 text-emerald-600" />
-            Select Location & APMC Mandi
+            {t('location.title')}
           </h2>
-          <p className="text-xs text-gray-500">Search by 6-digit postal pincode (auto-finds closest APMC via PostGIS) or choose District & APMC.</p>
+          <p className="text-xs text-gray-500">{t('location.subtitle')}</p>
         </div>
         <div className="flex bg-gray-100 p-1 rounded-lg text-xs font-medium">
           <button
             onClick={() => setMode('pincode')}
             className={`px-3 py-1.5 rounded-md transition-all ${mode === 'pincode' ? 'bg-emerald-600 text-white shadow-sm' : 'text-gray-600 hover:text-gray-900'}`}
           >
-            Pincode Search
+            {t('location.modePincode')}
           </button>
           <button
             onClick={() => setMode('market')}
             className={`px-3 py-1.5 rounded-md transition-all ${mode === 'market' ? 'bg-emerald-600 text-white shadow-sm' : 'text-gray-600 hover:text-gray-900'}`}
           >
-            District & APMC
+            {t('location.modeMarket')}
           </button>
         </div>
       </div>
@@ -127,7 +129,7 @@ export const LocationSelector: React.FC<LocationSelectorProps> = ({
                 maxLength={6}
                 value={pincodeInput}
                 onChange={(e) => setPincodeInput(e.target.value.replace(/\D/g, ''))}
-                placeholder="Enter 6-digit Pincode (e.g. 563116)"
+                placeholder={t('location.pincodePlaceholder')}
                 className="w-full pl-10 pr-4 py-2 bg-gray-50 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 text-sm"
               />
             </div>
@@ -135,12 +137,12 @@ export const LocationSelector: React.FC<LocationSelectorProps> = ({
               type="submit"
               className="w-full sm:w-auto px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-medium rounded-lg text-sm shadow-sm transition-colors flex items-center justify-center gap-2"
             >
-              <Search className="h-4 w-4" /> Find Mandi Prices
+              <Search className="h-4 w-4" /> {t('location.findPrices')}
             </button>
           </form>
           
           <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-gray-600">
-            <span className="font-medium text-gray-500">Quick Pincodes:</span>
+            <span className="font-medium text-gray-500">{t('location.quickPincodes')}</span>
             {quickPins.map((qp) => (
               <button
                 key={qp.code}
@@ -158,13 +160,13 @@ export const LocationSelector: React.FC<LocationSelectorProps> = ({
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="block text-xs font-medium text-gray-700 mb-1">Select District</label>
+            <label className="block text-xs font-medium text-gray-700 mb-1">{t('location.selectDistrict')}</label>
             <select
               value={selectedDistrict}
               onChange={(e) => setSelectedDistrict(e.target.value)}
               className="w-full p-2 bg-gray-50 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 text-sm"
             >
-              <option value="">-- Choose District ({districts.length}) --</option>
+              <option value="">-- {t('location.chooseDistrict')} ({districts.length}) --</option>
               {districts.map((dist) => (
                 <option key={dist} value={dist}>{dist}</option>
               ))}
@@ -172,14 +174,14 @@ export const LocationSelector: React.FC<LocationSelectorProps> = ({
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-gray-700 mb-1">Select APMC Market</label>
+            <label className="block text-xs font-medium text-gray-700 mb-1">{t('location.selectApmc')}</label>
             <select
               value={selectedMarketId}
               onChange={handleMarketChange}
               disabled={!selectedDistrict || loadingMarkets}
               className="w-full p-2 bg-gray-50 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 text-sm disabled:opacity-50"
             >
-              <option value="">{loadingMarkets ? 'Loading markets...' : '-- Choose APMC Market --'}</option>
+              <option value="">{loadingMarkets ? t('location.loadingMarkets') : `-- ${t('location.chooseApmc')} --`}</option>
               {markets.map((m) => (
                 <option key={m.market_id} value={m.market_id}>
                   {m.market_name} {m.pincode ? `(${m.pincode})` : ''}

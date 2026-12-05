@@ -1,14 +1,18 @@
 import React, { useState } from 'react';
 import { DashboardResponse } from '../types';
+import { useLanguage } from '../context/LanguageContext';
+import { CropSearchHint } from './CropNameHelperModal';
 import { Building2, Calendar, MapPin, Search, ArrowUpDown, ExternalLink, TrendingUp, DollarSign } from 'lucide-react';
 
 interface MarketDashboardProps {
   data: DashboardResponse;
   onSelectCommodity: (commodity: string) => void;
   onSelectDate: (date: string) => void;
+  onOpenAiAssistant?: () => void;
 }
 
-export const MarketDashboard: React.FC<MarketDashboardProps> = ({ data, onSelectCommodity, onSelectDate }) => {
+export const MarketDashboard: React.FC<MarketDashboardProps> = ({ data, onSelectCommodity, onSelectDate, onOpenAiAssistant }) => {
+  const { t } = useLanguage();
   const [searchQuery, setSearchQuery] = useState('');
   const [sortField, setSortField] = useState<'commodity' | 'modal_price' | 'max_price'>('commodity');
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
@@ -59,30 +63,30 @@ export const MarketDashboard: React.FC<MarketDashboardProps> = ({ data, onSelect
           <div className="flex flex-wrap md:flex-nowrap justify-between items-start md:items-center gap-3 sm:gap-4">
             <div className="min-w-0">
               <div className="flex items-center gap-1.5 text-emerald-200 text-[11px] sm:text-xs font-semibold uppercase tracking-wider mb-0.5 sm:mb-1">
-                <Building2 className="h-3.5 w-3.5 sm:h-4 sm:w-4 flex-shrink-0" /> APMC Mandi Market
+                <Building2 className="h-3.5 w-3.5 sm:h-4 sm:w-4 flex-shrink-0" /> {t('dashboard.apmcMarket')}
               </div>
               <h2 className="text-lg sm:text-2xl font-bold leading-tight">{resolved_market.market_name}</h2>
               <p className="text-xs sm:text-sm text-emerald-100 flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1">
-                <span>District: <strong className="text-white">{resolved_market.district_name}</strong></span>
-                {resolved_market.pincode && <span>• Pincode: <strong className="text-white">{resolved_market.pincode}</strong></span>}
+                <span>{t('dashboard.district')}: <strong className="text-white">{resolved_market.district_name}</strong></span>
+                {resolved_market.pincode && <span>• {t('dashboard.pincode')}: <strong className="text-white">{resolved_market.pincode}</strong></span>}
               </p>
             </div>
             
             <div className="flex flex-wrap items-center gap-2 sm:gap-3 w-full md:w-auto">
               <div className="bg-emerald-900/60 border border-emerald-600/50 rounded-lg px-3 py-1.5 sm:px-4 sm:py-2.5 text-center">
                 <div className="text-[11px] sm:text-xs text-emerald-200 flex items-center justify-center gap-1">
-                  <MapPin className="h-3 w-3 sm:h-3.5 sm:w-3.5" /> Distance
+                  <MapPin className="h-3 w-3 sm:h-3.5 sm:w-3.5" /> {t('dashboard.distance')}
                 </div>
                 <div className="text-sm sm:text-lg font-bold">{resolved_market.distance_km} km</div>
               </div>
 
               <div className="bg-emerald-900/60 border border-emerald-600/50 rounded-lg px-3 py-1.5 sm:px-4 sm:py-2 text-center">
                 <div className="text-[11px] sm:text-xs text-emerald-200 flex items-center justify-center gap-1 mb-0.5 sm:mb-1">
-                  <Calendar className="h-3 w-3 sm:h-3.5 sm:w-3.5" /> Arrival Date
+                  <Calendar className="h-3 w-3 sm:h-3.5 sm:w-3.5" /> {t('dashboard.arrivalDate')}
                 </div>
                 <input
                   type="date"
-                  aria-label="Arrival Date"
+                  aria-label={t('dashboard.arrivalDate')}
                   value={arrival_date}
                   min={minSelectableDate}
                   max={maxSelectableDate}
@@ -98,12 +102,19 @@ export const MarketDashboard: React.FC<MarketDashboardProps> = ({ data, onSelect
           </div>
         </div>
 
+        {/* Non-English Search Hint Strip */}
+        <CropSearchHint
+          variant="banner"
+          onSelectCrop={(englishName) => setSearchQuery(englishName)}
+          onAskAiAssistant={onOpenAiAssistant}
+        />
+
         {/* Price Table Container */}
         <div className="bg-white rounded-xl shadow-md border border-gray-100 overflow-hidden">
           <div className="p-3 sm:p-4 border-b border-gray-100 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
             <div>
-              <h3 className="text-base font-semibold text-gray-800">Commodity Prices</h3>
-              <p className="text-xs text-gray-500">Showing wholesale prices in ₹/Quintal (100 kg) & ₹/kg</p>
+              <h3 className="text-base font-semibold text-gray-800">{t('dashboard.commodityPrices')}</h3>
+              <p className="text-xs text-gray-500">{t('dashboard.priceUnits')}</p>
             </div>
             
             <div className="relative w-full sm:w-72">
@@ -114,14 +125,14 @@ export const MarketDashboard: React.FC<MarketDashboardProps> = ({ data, onSelect
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search commodity, variety..."
+                placeholder={t('dashboard.searchPlaceholder')}
                 className="w-full pl-9 pr-4 py-1.5 bg-gray-50 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500"
               />
             </div>
           </div>
 
           <div className="sm:hidden px-3 py-1.5 bg-emerald-50/70 border-b border-emerald-100 text-[11px] font-medium text-emerald-700 flex items-center justify-end">
-            Swipe → for more prices
+            {t('dashboard.swipeHint')}
           </div>
 
           <div className="overflow-x-auto">
@@ -133,7 +144,7 @@ export const MarketDashboard: React.FC<MarketDashboardProps> = ({ data, onSelect
                     className="py-3 px-3 sm:px-4 font-semibold cursor-pointer hover:bg-gray-100 transition-colors"
                   >
                     <div className="flex items-center gap-1">
-                      Commodity & Variety <ArrowUpDown className="h-3 w-3" />
+                      {t('dashboard.colCommodity')} <ArrowUpDown className="h-3 w-3" />
                     </div>
                   </th>
                   <th 
@@ -141,20 +152,20 @@ export const MarketDashboard: React.FC<MarketDashboardProps> = ({ data, onSelect
                     className="py-3 px-3 sm:px-4 font-semibold text-right cursor-pointer hover:bg-gray-100 transition-colors whitespace-nowrap"
                   >
                     <div className="flex items-center justify-end gap-1">
-                      Modal Price (₹/Q) <ArrowUpDown className="h-3 w-3" />
+                      {t('dashboard.colModalPrice')} <ArrowUpDown className="h-3 w-3" />
                     </div>
                   </th>
-                  <th className="py-3 px-3 sm:px-4 font-semibold text-right whitespace-nowrap">Min Price (₹/Q)</th>
+                  <th className="py-3 px-3 sm:px-4 font-semibold text-right whitespace-nowrap">{t('dashboard.colMinPrice')}</th>
                   <th 
                     onClick={() => toggleSort('max_price')}
                     className="py-3 px-3 sm:px-4 font-semibold text-right cursor-pointer hover:bg-gray-100 transition-colors whitespace-nowrap"
                   >
                     <div className="flex items-center justify-end gap-1">
-                      Max Price (₹/Q) <ArrowUpDown className="h-3 w-3" />
+                      {t('dashboard.colMaxPrice')} <ArrowUpDown className="h-3 w-3" />
                     </div>
                   </th>
-                  <th className="py-3 px-3 sm:px-4 font-semibold">Grade</th>
-                  <th className="py-3 px-3 sm:px-4 font-center text-center">Compare</th>
+                  <th className="py-3 px-3 sm:px-4 font-semibold">{t('dashboard.colGrade')}</th>
+                  <th className="py-3 px-3 sm:px-4 font-center text-center">{t('dashboard.colCompare')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100 text-sm">
@@ -163,10 +174,10 @@ export const MarketDashboard: React.FC<MarketDashboardProps> = ({ data, onSelect
                     <td colSpan={6} className="py-10 px-4 text-center">
                       <div className="max-w-md mx-auto space-y-2">
                         <p className="text-sm font-medium text-gray-700">
-                          Price data is currently unavailable for <strong>{resolved_market.market_name}</strong> on <strong>{arrival_date}</strong>.
+                          {t('dashboard.emptyPrimary', { market: resolved_market.market_name, date: arrival_date })}
                         </p>
                         <p className="text-xs text-gray-500">
-                          We couldn&apos;t find synced data for this date—the data may still be updating or the mandi may have been closed. Try selecting another date.
+                          {t('dashboard.emptySubtext')}
                         </p>
                         {available_arrival_dates && available_arrival_dates.length > 0 && available_arrival_dates[0] !== arrival_date && (
                           <button
@@ -175,7 +186,7 @@ export const MarketDashboard: React.FC<MarketDashboardProps> = ({ data, onSelect
                             className="mt-1 inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-lg text-xs font-semibold transition-colors"
                           >
                             <Calendar className="h-3.5 w-3.5" />
-                            Jump to latest available date ({available_arrival_dates[0]})
+                            {t('dashboard.jumpLatestDate', { latestDate: available_arrival_dates[0] })}
                           </button>
                         )}
                       </div>
@@ -184,7 +195,7 @@ export const MarketDashboard: React.FC<MarketDashboardProps> = ({ data, onSelect
                 ) : sortedPrices.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="py-8 text-center text-gray-500">
-                      No commodity prices found matching your search.
+                      {t('dashboard.noSearchMatches')}
                     </td>
                   </tr>
                 ) : (
@@ -194,13 +205,13 @@ export const MarketDashboard: React.FC<MarketDashboardProps> = ({ data, onSelect
                       <tr key={item.id} className="hover:bg-emerald-50/40 transition-colors">
                         <td className="py-3 px-3 sm:px-4">
                           <div className="font-semibold text-gray-900">{item.commodity}</div>
-                          {item.variety && <div className="text-xs text-gray-500">Variety: {item.variety}</div>}
+                          {item.variety && <div className="text-xs text-gray-500">{t('dashboard.varietyPrefix')} {item.variety}</div>}
                         </td>
                         <td className="py-3 px-3 sm:px-4 text-right whitespace-nowrap">
                           <div className="font-bold text-emerald-700">
                             ₹{item.modal_price != null ? item.modal_price.toLocaleString('en-IN') : '-'}
                           </div>
-                          <div className="text-xs text-gray-500">₹{modalPerKg}/kg</div>
+                          <div className="text-xs text-gray-500">₹{modalPerKg}{t('dashboard.perKgSuffix')}</div>
                         </td>
                         <td className="py-3 px-3 sm:px-4 text-right text-gray-700 font-medium whitespace-nowrap">
                           ₹{item.min_price != null ? item.min_price.toLocaleString('en-IN') : '-'}
@@ -215,9 +226,9 @@ export const MarketDashboard: React.FC<MarketDashboardProps> = ({ data, onSelect
                           <button
                             onClick={() => onSelectCommodity(item.commodity)}
                             className="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-xs font-medium rounded-md transition-colors"
-                            title="Compare across Karnataka APMCs"
+                            title={t('dashboard.compareTitle')}
                           >
-                            Compare <ExternalLink className="h-3 w-3" />
+                            {t('dashboard.compareBtn')} <ExternalLink className="h-3 w-3" />
                           </button>
                         </td>
                       </tr>
@@ -236,18 +247,18 @@ export const MarketDashboard: React.FC<MarketDashboardProps> = ({ data, onSelect
           <div className="flex items-center justify-between mb-3 pb-2 border-b border-gray-100">
             <h3 className="text-sm font-semibold text-gray-800 flex items-center gap-2">
               <TrendingUp className="h-4 w-4 text-emerald-600" />
-              Available Commodities
+              {t('dashboard.availableCommodities')}
             </h3>
             <span className="text-xs bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-medium">
               {available_commodities.length}
             </span>
           </div>
-          <p className="text-xs text-gray-500 mb-3">Click any commodity to view statewide price comparison & nearest mandis.</p>
+          <p className="text-xs text-gray-500 mb-3">{t('dashboard.availableCommoditiesHint')}</p>
           
           <div className="max-h-[500px] overflow-y-auto space-y-1 pr-1">
             {available_commodities.length === 0 ? (
               <p className="text-xs text-gray-400 py-3 text-center">
-                Price data is currently unavailable for this selection.
+                {t('common.dataUnavailableSelection')}
               </p>
             ) : (
               available_commodities.map((comm) => (

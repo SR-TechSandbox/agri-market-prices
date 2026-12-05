@@ -2,7 +2,18 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Mic, MicOff, Send, Edit3, CheckCircle, RotateCcw, Sparkles, AlertCircle, Loader2, BarChart2, Table, TrendingUp, Trash2 } from 'lucide-react';
 import { sendAgentQuery, transcribeAudio, fetchMarkets } from '../services/api';
 import { AgentQueryResponse } from '../types';
+import { useLanguage } from '../context/LanguageContext';
+import { LanguageCode } from '../i18n/translations';
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid, Legend } from 'recharts';
+
+const SPEECH_LOCALE_MAP: Record<LanguageCode, string> = {
+  en: 'en-IN',
+  kn: 'kn-IN',
+  te: 'te-IN',
+  ta: 'ta-IN',
+  hi: 'hi-IN',
+  ml: 'ml-IN',
+};
 
 function computeHaversineKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
   const toRad = (deg: number) => (deg * Math.PI) / 180;
@@ -212,6 +223,7 @@ const AgentPriceTrendChart: React.FC<AgentPriceTrendChartProps> = ({
   responseData,
   marketDistances,
 }) => {
+  const { t } = useLanguage();
   const [metric, setMetric] = useState<AgentPriceMetric>('modal_price');
 
   const { allMarkets, sortedDates, chartData, seriesByKey } = useMemo(() => {
@@ -334,12 +346,18 @@ const AgentPriceTrendChart: React.FC<AgentPriceTrendChartProps> = ({
     setVisibleMarkets(new Set(allMarkets.map((m) => m.marketName)));
   };
 
+  const metricLabel = (m: AgentPriceMetric) => {
+    if (m === 'min_price') return t('crops.metricMin');
+    if (m === 'max_price') return t('crops.metricMax');
+    return t('crops.metricModal');
+  };
+
   return (
     <div className="bg-emerald-950 p-3.5 rounded-xl border border-emerald-800 space-y-3">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div>
           <h4 className="text-xs font-semibold text-emerald-300 uppercase tracking-wider">
-            Price Trend Over Time (₹/Quintal)
+            {t('assistant.trendHeading')}
           </h4>
           <p className="text-[11px] text-emerald-400">
             Showing {visibleMarkets.size} of {allMarkets.length} APMC market{allMarkets.length === 1 ? '' : 's'} across {sortedDates.length} date{sortedDates.length === 1 ? '' : 's'}
@@ -360,7 +378,7 @@ const AgentPriceTrendChart: React.FC<AgentPriceTrendChartProps> = ({
                     : 'text-emerald-200 hover:text-white'
                 }`}
               >
-                {AGENT_METRIC_LABELS[m].replace(' Price', '')}
+                {metricLabel(m)}
               </button>
             ))}
           </div>
@@ -372,14 +390,14 @@ const AgentPriceTrendChart: React.FC<AgentPriceTrendChartProps> = ({
                 onClick={selectTopFive}
                 className="px-2 py-1 rounded-md bg-emerald-900/70 hover:bg-emerald-800 text-emerald-200 border border-emerald-700/60 transition-colors"
               >
-                Top 5 Nearest
+                {t('assistant.top5Nearest')}
               </button>
               <button
                 type="button"
                 onClick={selectAllMarkets}
                 className="px-2 py-1 rounded-md bg-emerald-900/70 hover:bg-emerald-800 text-emerald-200 border border-emerald-700/60 transition-colors"
               >
-                All ({allMarkets.length})
+                {t('assistant.allMarkets', { count: allMarkets.length })}
               </button>
             </div>
           )}
@@ -419,7 +437,7 @@ const AgentPriceTrendChart: React.FC<AgentPriceTrendChartProps> = ({
       <div className="h-64 w-full">
         {chartData.length === 0 ? (
           <div className="h-full flex items-center justify-center text-xs text-emerald-400 border border-dashed border-emerald-800 rounded-lg">
-            Price data is currently unavailable for this selection.
+            {t('common.dataUnavailableSelection')}
           </div>
         ) : (
           <ResponsiveContainer width="100%" height="100%">
@@ -510,7 +528,8 @@ interface ChatTurn {
 }
 
 export function VoiceAssistantPanel({ userPincode }: VoiceAssistantPanelProps) {
-  const [language, setLanguage] = useState<string>('en-IN');
+  const { language, t } = useLanguage();
+  const speechLocale = SPEECH_LOCALE_MAP[language] || 'en-IN';
   const [queryText, setQueryText] = useState<string>('');
   const [step, setStep] = useState<'idle' | 'recording' | 'transcribing' | 'review' | 'loading'>('idle');
   const [messages, setMessages] = useState<ChatTurn[]>([]);
@@ -607,20 +626,10 @@ export function VoiceAssistantPanel({ userPincode }: VoiceAssistantPanelProps) {
             setQueryText('');
           }
 
-          if (result && result.language) {
-            const langMap: Record<string, string> = {
-              'en': 'en-IN',
-              'kn': 'kn-IN',
-              'te': 'te-IN'
-            };
-            const mappedLang = langMap[result.language] || result.language;
-            setLanguage(mappedLang);
-          }
-
           setStep('review');
         } catch (err: any) {
           console.error('Transcription error:', err);
-          setError(err.message || 'Failed to transcribe audio. Please type your query.');
+          setError(t('assistant.errTranscribe'));
           setStep('idle');
         }
       };
@@ -629,7 +638,7 @@ export function VoiceAssistantPanel({ userPincode }: VoiceAssistantPanelProps) {
       setStep('recording');
     } catch (err: any) {
       console.error('Microphone access error:', err);
-      setError('Microphone access denied or not supported. Please type your query.');
+      setError(t('assistant.errMic'));
       setStep('idle');
     }
   };
@@ -652,23 +661,22 @@ export function VoiceAssistantPanel({ userPincode }: VoiceAssistantPanelProps) {
     if (isLimitReached) return;
     const q = textToSearch !== undefined ? textToSearch : queryText;
     if (!q.trim()) {
-      setError('Please provide a query.');
+      setError(t('assistant.errEmptyQuery'));
       return;
     }
 
     try {
       setStep('loading');
       setError(null);
-      const langCode = language.split('-')[0]; // 'en', 'kn', 'te'
-      
-      const historyList: { role: 'user' | 'assistant'; text: string }[] = [];
+
+      const historyList: { role: 'user' | 'model'; text: string }[] = [];
       for (const m of messages) {
         historyList.push({ role: 'user', text: m.query });
-        historyList.push({ role: 'assistant', text: m.response.summary_text });
+        historyList.push({ role: 'model', text: m.response.summary_text });
       }
       const history = historyList.slice(-8);
 
-      const res = await sendAgentQuery(q, langCode, userPincode, history);
+      const res = await sendAgentQuery(q, language, userPincode, history);
       
       const newTurn: ChatTurn = {
         id: Date.now().toString(),
@@ -681,7 +689,7 @@ export function VoiceAssistantPanel({ userPincode }: VoiceAssistantPanelProps) {
       setIsEditable(false);
       setStep('idle');
     } catch {
-      setError('Could not fetch price data right now. Please try again in a moment.');
+      setError(t('common.fetchError'));
       setStep('idle');
     }
   };
@@ -716,31 +724,20 @@ export function VoiceAssistantPanel({ userPincode }: VoiceAssistantPanelProps) {
             <Sparkles className="h-6 w-6 text-emerald-300" />
           </div>
           <div>
-            <h2 className="text-xl font-bold tracking-tight">Gemini AI Voice & Text Assistant</h2>
-            <p className="text-xs text-emerald-200">Ask questions in English, Kannada (ಕನ್ನಡ), or Telugu (తెలుగు) powered by PostGIS tools.</p>
+            <h2 className="text-xl font-bold tracking-tight">{t('assistant.title')}</h2>
+            <p className="text-xs text-emerald-200">{t('assistant.subtitle')}</p>
           </div>
         </div>
 
-        <div className="flex items-center gap-3 w-full md:w-auto">
+        <div className="flex items-center gap-3 w-full md:w-auto justify-end">
           <button
             onClick={handleNewChat}
             className="flex items-center gap-1.5 bg-red-600/80 hover:bg-red-500 text-white px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors border border-red-500"
-            title="Clear chat thread and start new"
+            title={t('assistant.newChatTitle')}
           >
             <Trash2 className="h-3.5 w-3.5" />
-            <span>New Chat</span>
+            <span>{t('assistant.newChat')}</span>
           </button>
-          <label className="text-xs font-medium text-emerald-200 whitespace-nowrap">Language:</label>
-          <select
-            value={language}
-            onChange={(e) => setLanguage(e.target.value)}
-            disabled={step === 'recording' || step === 'transcribing' || step === 'loading'}
-            className="bg-emerald-950/80 border border-emerald-600 rounded-lg px-3 py-1.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-400"
-          >
-            <option value="en-IN">English (en-IN)</option>
-            <option value="kn-IN">Kannada (ಕನ್ನಡ)</option>
-            <option value="te-IN">Telugu (తెలుగు)</option>
-          </select>
         </div>
       </div>
 
@@ -756,8 +753,8 @@ export function VoiceAssistantPanel({ userPincode }: VoiceAssistantPanelProps) {
           <div className="flex items-center gap-3">
             <AlertCircle className="h-6 w-6 text-amber-400 flex-shrink-0" />
             <div>
-              <p className="font-bold text-sm">Pilot / Prototype Limit Reached (4 User Turns)</p>
-              <p className="text-xs text-amber-300">You have reached the maximum 4-turn limit for this pilot conversation thread. Please start a fresh conversation to continue.</p>
+              <p className="font-bold text-sm">{t('assistant.limitTitle')}</p>
+              <p className="text-xs text-amber-300">{t('assistant.limitBody')}</p>
             </div>
           </div>
           <button
@@ -765,7 +762,7 @@ export function VoiceAssistantPanel({ userPincode }: VoiceAssistantPanelProps) {
             className="flex items-center gap-2 bg-emerald-500 hover:bg-emerald-400 text-emerald-950 font-bold px-4 py-2 rounded-xl text-xs shadow transition-transform transform hover:scale-105 flex-shrink-0"
           >
             <Sparkles className="h-4 w-4" />
-            <span>Start Fresh Conversation</span>
+            <span>{t('assistant.startFresh')}</span>
           </button>
         </div>
       )}
@@ -774,28 +771,28 @@ export function VoiceAssistantPanel({ userPincode }: VoiceAssistantPanelProps) {
       <div className="flex-1 overflow-y-auto pr-2 space-y-6 mb-4">
         {messages.length === 0 && step === 'idle' && (
           <div className="bg-emerald-950/40 rounded-xl p-4 border border-emerald-700/30 mb-4">
-            <p className="text-xs font-semibold text-emerald-300 uppercase tracking-wider mb-2">Suggested Queries to Test:</p>
+            <p className="text-xs font-semibold text-emerald-300 uppercase tracking-wider mb-2">{t('assistant.suggestedHeading')}</p>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
               <button
-                onClick={() => loadPresetQuery(`What are the tomato prices for the last 7 days near pincode ${userPincode}?`)}
+                onClick={() => loadPresetQuery(t('assistant.presetTomatoQuery', { pincode: userPincode }))}
                 disabled={isLimitReached}
                 className="text-left text-xs bg-emerald-900/60 hover:bg-emerald-800/80 disabled:opacity-50 p-2.5 rounded-lg border border-emerald-600/40 transition-colors"
               >
-                🍅 Tomato 7-day trend near {userPincode}
+                {t('assistant.presetTomatoLabel', { pincode: userPincode })}
               </button>
               <button
-                onClick={() => loadPresetQuery(`Compare jasmine flower prices across 3 nearest markets from ${userPincode}`)}
+                onClick={() => loadPresetQuery(t('assistant.presetJasmineQuery', { pincode: userPincode }))}
                 disabled={isLimitReached}
                 className="text-left text-xs bg-emerald-900/60 hover:bg-emerald-800/80 disabled:opacity-50 p-2.5 rounded-lg border border-emerald-600/40 transition-colors"
               >
-                🌸 Jasmine price comparison near markets
+                {t('assistant.presetJasmineLabel')}
               </button>
               <button
-                onClick={() => loadPresetQuery(`What is the 2-month apple price range and highest/lowest markets for pincode ${userPincode}?`)}
+                onClick={() => loadPresetQuery(t('assistant.presetAppleQuery', { pincode: userPincode }))}
                 disabled={isLimitReached}
                 className="text-left text-xs bg-emerald-900/60 hover:bg-emerald-800/80 disabled:opacity-50 p-2.5 rounded-lg border border-emerald-600/40 transition-colors"
               >
-                🍎 Apple 2-month price range & extremes
+                {t('assistant.presetAppleLabel', { pincode: userPincode })}
               </button>
             </div>
           </div>
@@ -815,7 +812,7 @@ export function VoiceAssistantPanel({ userPincode }: VoiceAssistantPanelProps) {
               <div className="flex items-center justify-between pb-2 border-b border-emerald-800/80">
                 <div className="flex items-center gap-2">
                   <span className="bg-emerald-500/30 text-emerald-300 text-xs font-bold px-2.5 py-0.5 rounded-md uppercase">
-                    Lang: {turn.response.language}
+                    {t('assistant.langBadge')} {turn.response.language}
                   </span>
                   <span className="bg-teal-500/30 text-teal-300 text-xs font-bold px-2.5 py-0.5 rounded-md uppercase flex items-center gap-1">
                     {turn.response.display_type === 'line_chart' && <TrendingUp className="h-3 w-3" />}
@@ -843,21 +840,21 @@ export function VoiceAssistantPanel({ userPincode }: VoiceAssistantPanelProps) {
               {turn.response.display_type === 'comparison_table' && turn.response.data?.prices && (
                 <div className="bg-emerald-950 rounded-xl overflow-hidden border border-emerald-800">
                   <div className="p-3 border-b border-emerald-800 flex justify-between items-center">
-                    <h4 className="text-xs font-semibold text-emerald-300 uppercase tracking-wider">APMC Market Comparison (Nearest to Farthest)</h4>
-                    <span className="text-xs text-emerald-400">{turn.response.data.prices.length} records found</span>
+                    <h4 className="text-xs font-semibold text-emerald-300 uppercase tracking-wider">{t('assistant.comparisonHeading')}</h4>
+                    <span className="text-xs text-emerald-400">{t('assistant.recordsFound', { count: turn.response.data.prices.length })}</span>
                   </div>
                   <div className="overflow-x-auto max-h-72">
                     <table className="w-full text-left border-collapse text-xs">
                       <thead className="bg-emerald-900/80 text-emerald-200 sticky top-0">
                         <tr>
-                          <th className="p-2.5">Market Name</th>
-                          <th className="p-2.5">District</th>
-                          <th className="p-2.5">Distance</th>
-                          <th className="p-2.5">Variety</th>
-                          {turn.response.data.prices.some((p: any) => p.arrival_date) && <th className="p-2.5">Arrival Date</th>}
-                          <th className="p-2.5">Min (₹)</th>
-                          <th className="p-2.5">Max (₹)</th>
-                          <th className="p-2.5">Modal (₹/Q)</th>
+                          <th className="p-2.5">{t('assistant.colMarketName')}</th>
+                          <th className="p-2.5">{t('assistant.colDistrict')}</th>
+                          <th className="p-2.5">{t('assistant.colDistance')}</th>
+                          <th className="p-2.5">{t('assistant.colVariety')}</th>
+                          {turn.response.data.prices.some((p: any) => p.arrival_date) && <th className="p-2.5">{t('assistant.colArrivalDate')}</th>}
+                          <th className="p-2.5">{t('assistant.colMin')}</th>
+                          <th className="p-2.5">{t('assistant.colMax')}</th>
+                          <th className="p-2.5">{t('assistant.colModalQ')}</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-emerald-900/60 text-emerald-100">
@@ -887,22 +884,22 @@ export function VoiceAssistantPanel({ userPincode }: VoiceAssistantPanelProps) {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   {turn.response.data?.highest_price && (
                     <div className="bg-emerald-900/60 border border-emerald-600/50 rounded-xl p-3.5">
-                      <span className="text-xs font-semibold text-amber-300 uppercase tracking-wider">Highest Price Record</span>
+                      <span className="text-xs font-semibold text-amber-300 uppercase tracking-wider">{t('assistant.highestRecord')}</span>
                       <div className="mt-1.5">
-                        <p className="text-lg font-bold text-white">₹{turn.response.data.highest_price.price} <span className="text-xs font-normal text-emerald-300">/Quintal</span></p>
+                        <p className="text-lg font-bold text-white">₹{turn.response.data.highest_price.price} <span className="text-xs font-normal text-emerald-300">{t('crops.quintalUnit')}</span></p>
                         <p className="text-xs font-semibold text-emerald-200 mt-0.5">{turn.response.data.highest_price.market_name}, {turn.response.data.highest_price.district_name}</p>
-                        <p className="text-xs text-emerald-400 mt-0.5">Date: {turn.response.data.highest_price.arrival_date} {turn.response.data.highest_price.variety ? `• Variety: ${turn.response.data.highest_price.variety}` : ''}</p>
+                        <p className="text-xs text-emerald-400 mt-0.5">{t('dashboard.arrivalDate')}: {turn.response.data.highest_price.arrival_date} {turn.response.data.highest_price.variety ? `• ${t('dashboard.varietyPrefix')} ${turn.response.data.highest_price.variety}` : ''}</p>
                       </div>
                     </div>
                   )}
 
                   {turn.response.data?.lowest_price && (
                     <div className="bg-emerald-900/60 border border-emerald-600/50 rounded-xl p-3.5">
-                      <span className="text-xs font-semibold text-teal-300 uppercase tracking-wider">Lowest Price Record</span>
+                      <span className="text-xs font-semibold text-teal-300 uppercase tracking-wider">{t('assistant.lowestRecord')}</span>
                       <div className="mt-1.5">
-                        <p className="text-lg font-bold text-white">₹{turn.response.data.lowest_price.price} <span className="text-xs font-normal text-emerald-300">/Quintal</span></p>
+                        <p className="text-lg font-bold text-white">₹{turn.response.data.lowest_price.price} <span className="text-xs font-normal text-emerald-300">{t('crops.quintalUnit')}</span></p>
                         <p className="text-xs font-semibold text-emerald-200 mt-0.5">{turn.response.data.lowest_price.market_name}, {turn.response.data.lowest_price.district_name}</p>
-                        <p className="text-xs text-emerald-400 mt-0.5">Date: {turn.response.data.lowest_price.arrival_date} {turn.response.data.lowest_price.variety ? `• Variety: ${turn.response.data.lowest_price.variety}` : ''}</p>
+                        <p className="text-xs text-emerald-400 mt-0.5">{t('dashboard.arrivalDate')}: {turn.response.data.lowest_price.arrival_date} {turn.response.data.lowest_price.variety ? `• ${t('dashboard.varietyPrefix')} ${turn.response.data.lowest_price.variety}` : ''}</p>
                       </div>
                     </div>
                   )}
@@ -921,16 +918,16 @@ export function VoiceAssistantPanel({ userPincode }: VoiceAssistantPanelProps) {
                 <Mic className="h-7 w-7 animate-bounce" />
               </div>
             </div>
-            <p className="text-base font-semibold text-emerald-200 mb-1">Listening... Speak now ({language})</p>
+            <p className="text-base font-semibold text-emerald-200 mb-1">{t('assistant.listening', { locale: speechLocale })}</p>
             <p className="text-xs italic text-emerald-300 max-w-md text-center px-4 min-h-[1.5rem]">
-              {queryText ? `"${queryText}"` : "Waiting for voice input..."}
+              {queryText ? `"${queryText}"` : t('assistant.waitingVoice')}
             </p>
             <button
               onClick={stopListening}
               className="mt-4 flex items-center gap-2 bg-red-600 hover:bg-red-500 text-white px-5 py-2 rounded-xl text-xs font-semibold transition-colors"
             >
               <MicOff className="h-4 w-4" />
-              <span>Stop Recording</span>
+              <span>{t('assistant.stopRecording')}</span>
             </button>
           </div>
         )}
@@ -940,7 +937,7 @@ export function VoiceAssistantPanel({ userPincode }: VoiceAssistantPanelProps) {
           <div className="bg-emerald-950/90 rounded-xl p-5 border border-emerald-600/60 shadow-lg">
             <h3 className="text-xs font-semibold text-emerald-200 uppercase tracking-wider mb-2.5 flex items-center gap-2">
               <Edit3 className="h-4 w-4 text-emerald-400" />
-              Review & Confirm Transcribed Query:
+              {t('assistant.reviewHeading')}
             </h3>
             <div className="mb-3">
               {isEditable ? (
@@ -952,7 +949,7 @@ export function VoiceAssistantPanel({ userPincode }: VoiceAssistantPanelProps) {
                 />
               ) : (
                 <div className="bg-emerald-900/60 border border-emerald-700/60 rounded-xl p-3 text-white text-sm font-medium">
-                  "{queryText || 'No query captured.'}"
+                  "{queryText || t('assistant.noQueryCaptured')}"
                 </div>
               )}
             </div>
@@ -964,14 +961,14 @@ export function VoiceAssistantPanel({ userPincode }: VoiceAssistantPanelProps) {
                   className="flex items-center gap-1.5 bg-emerald-800/80 hover:bg-emerald-700 text-emerald-200 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors border border-emerald-600"
                 >
                   <Edit3 className="h-3.5 w-3.5" />
-                  <span>{isEditable ? 'Lock Edit' : 'Edit Query'}</span>
+                  <span>{isEditable ? t('assistant.lockEdit') : t('assistant.editQuery')}</span>
                 </button>
                 <button
                   onClick={startListening}
                   className="flex items-center gap-1.5 bg-amber-600/80 hover:bg-amber-500 text-amber-100 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors border border-amber-500"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
-                  <span>Re-record</span>
+                  <span>{t('assistant.rerecord')}</span>
                 </button>
               </div>
 
@@ -980,7 +977,7 @@ export function VoiceAssistantPanel({ userPincode }: VoiceAssistantPanelProps) {
                   onClick={handleReset}
                   className="bg-gray-700 hover:bg-gray-600 text-gray-200 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors"
                 >
-                  Cancel
+                  {t('assistant.cancel')}
                 </button>
                 <button
                   onClick={() => handleConfirmAndSearch()}
@@ -988,7 +985,7 @@ export function VoiceAssistantPanel({ userPincode }: VoiceAssistantPanelProps) {
                   className="flex items-center gap-1.5 bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-emerald-950 font-bold px-5 py-2 rounded-lg text-xs shadow transition-transform transform hover:scale-105"
                 >
                   <CheckCircle className="h-4 w-4" />
-                  <span>Confirm & Search</span>
+                  <span>{t('assistant.confirmSearch')}</span>
                 </button>
               </div>
             </div>
@@ -999,7 +996,7 @@ export function VoiceAssistantPanel({ userPincode }: VoiceAssistantPanelProps) {
         {step === 'transcribing' && (
           <div className="flex flex-col items-center justify-center py-8 bg-emerald-950/60 rounded-xl border border-emerald-600/40">
             <Loader2 className="h-8 w-8 animate-spin text-emerald-400 mb-2" />
-            <p className="text-xs font-medium text-emerald-200">Transcribing...</p>
+            <p className="text-xs font-medium text-emerald-200">{t('assistant.transcribing')}</p>
           </div>
         )}
 
@@ -1007,7 +1004,7 @@ export function VoiceAssistantPanel({ userPincode }: VoiceAssistantPanelProps) {
         {step === 'loading' && (
           <div className="flex flex-col items-center justify-center py-8 bg-emerald-950/60 rounded-xl border border-emerald-600/40">
             <Loader2 className="h-8 w-8 animate-spin text-emerald-400 mb-2" />
-            <p className="text-xs font-medium text-emerald-200">Gemini AI Agent is querying PostGIS database tools...</p>
+            <p className="text-xs font-medium text-emerald-200">{t('assistant.loadingAgent')}</p>
           </div>
         )}
 
@@ -1020,13 +1017,14 @@ export function VoiceAssistantPanel({ userPincode }: VoiceAssistantPanelProps) {
           onClick={startListening}
           disabled={isLimitReached || step === 'recording' || step === 'loading'}
           className="flex items-center justify-center bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white p-3 rounded-xl shadow transition-colors flex-shrink-0"
-          title="Start Voice Search"
+          title={t('assistant.micTooltip')}
+          aria-label={t('assistant.micTooltip')}
         >
           <Mic className="h-5 w-5" />
         </button>
         <input
           type="text"
-          placeholder={isLimitReached ? "Pilot limit reached (4 turns). Start fresh conversation." : "Ask a follow-up question or type query..."}
+          placeholder={isLimitReached ? t('assistant.inputPlaceholderLimit') : t('assistant.inputPlaceholder')}
           value={queryText}
           onChange={(e) => setQueryText(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && queryText.trim() && !isLimitReached && step !== 'recording' && handleConfirmAndSearch()}
@@ -1037,6 +1035,8 @@ export function VoiceAssistantPanel({ userPincode }: VoiceAssistantPanelProps) {
           onClick={() => queryText.trim() && !isLimitReached && handleConfirmAndSearch()}
           disabled={!queryText.trim() || isLimitReached || step === 'recording' || step === 'loading'}
           className="flex items-center justify-center bg-teal-600 hover:bg-teal-500 disabled:opacity-50 text-white px-5 py-2.5 rounded-xl font-semibold text-sm transition-colors flex-shrink-0 shadow"
+          title={t('assistant.sendTooltip')}
+          aria-label={t('assistant.sendTooltip')}
         >
           <Send className="h-4 w-4" />
         </button>

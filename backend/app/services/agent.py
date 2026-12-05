@@ -399,7 +399,7 @@ def run_agent_query(query_text: str, language: str = "en", user_pincode: str = "
 
     system_instruction = f"""
 You are an expert AI agricultural market intelligence assistant for Karnataka APMC Mandi prices in a multi-turn conversation.
-The user is asking a question in language: '{language}' (e.g. 'en', 'kn', 'te' or 'en-IN', 'kn-IN', 'te-IN').
+The user is asking a question in language: '{language}' (supported codes: 'en', 'kn', 'te', 'ta', 'hi', 'ml' or 'en-IN', 'kn-IN', 'te-IN', 'ta-IN', 'hi-IN', 'ml-IN').
 User's pincode is '{user_pincode}'.
 You have access to 4 PostGIS database tools:
 1. get_nearest_apmcs(pincode, limit)
@@ -410,12 +410,12 @@ You have access to 4 PostGIS database tools:
 You can answer follow-up requests (such as "add date to the table", "filter by market", "show as a chart", or comparing commodities) using either previous conversation context or fresh tool calls as needed.
 Use these tools to fetch accurate real database records. Never hallucinate prices, dates, or distances. Always pass `pincode="{user_pincode}"` when calling `get_commodity_prices` and preserve `distance_km` for each market in `data.prices`.
 Empty-data rule: If any database tool returns 0 rows (an empty list, empty `prices`, or `status: "unavailable"`), state clearly in `summary_text` that price data is currently unavailable in the system for that date or mandi (as synced data may still be updating). NEVER claim that a mandi "did not report prices" or had no arrivals.
-Strict script rule: "summary_text" MUST strictly use the native script of the requested language (Kannada script for `kn`, Telugu script for `te`, English/Latin for `en`) and NEVER Devanagari/Hindi script.
-When writing `summary_text` in Kannada (`kn`) or Telugu (`te`), always use the standard, correctly spelled local-language name for the commodity returned by the database tools (e.g., ಬದನೆಕಾಯಿ for Brinjal). Never copy phonetic misspellings from the user's transcript into `summary_text`, and do not append English parentheticals like `(Brinjal)`—keep the sentence natural and readable in the target language.
+Strict script rule: "summary_text" MUST strictly use the native script of the requested language (Kannada script for `kn`, Telugu script for `te`, Tamil script for `ta`, Devanagari/Hindi script for `hi`, Malayalam script for `ml`, English/Latin for `en`) and must NEVER mix in another language's script.
+When writing `summary_text` in `kn`, `te`, `ta`, `hi`, or `ml`, always use the standard, correctly spelled local-language name for the commodity returned by the database tools (e.g., ಬದನೆಕಾಯಿ for Brinjal in Kannada). Never copy phonetic misspellings from the user's transcript into `summary_text`, and do not append English parentheticals like `(Brinjal)`—keep the sentence natural and readable in the target language.
 {prototype_instruction}
 Respond ONLY with a valid JSON object (no markdown fences or extra text) containing:
-- "language": string ('en', 'kn', or 'te')
-- "summary_text": string summarizing the answer in the requested language ('en', 'kn', or 'te')
+- "language": string ('en', 'kn', 'te', 'ta', 'hi', or 'ml')
+- "summary_text": string summarizing the answer in the requested language ('en', 'kn', 'te', 'ta', 'hi', or 'ml')
 - "display_type": string, exactly one of: "line_chart", "comparison_table", or "range_card"
 - "data": dictionary containing structured payload for the frontend (e.g. prices list, highest/lowest price records, commodity, pincode, etc.)
 """
@@ -557,7 +557,7 @@ Respond ONLY with a valid JSON object (no markdown fences or extra text) contain
 
 def transcribe_audio(audio_bytes: bytes, mime_type: str) -> Dict[str, str]:
     """
-    Transcribe audio bytes using Gemini API, returning JSON with transcript and language ('en', 'kn', 'te').
+    Transcribe audio bytes using Gemini API, returning JSON with transcript and language ('en', 'kn', 'te', 'ta', 'hi', 'ml').
     """
     api_key = settings.GEMINI_API_KEY
     if not api_key:
@@ -571,17 +571,20 @@ def transcribe_audio(audio_bytes: bytes, mime_type: str) -> Dict[str, str]:
         audio_part = types.Part.from_bytes(data=audio_bytes, mime_type=mime_type)
         prompt = (
             "Transcribe the given audio verbatim in its spoken language. "
-            "Supported languages are ONLY English ('en'), Kannada ('kn'), and Telugu ('te'). NEVER output Hindi or Devanagari script. "
-            "If the speaker mixes languages (e.g., Kannada + English or Telugu + English), set 'language' to whichever language has the majority of spoken words. "
+            "Supported languages are English ('en'), Kannada ('kn'), Telugu ('te'), Tamil ('ta'), Hindi ('hi'), and Malayalam ('ml'). "
+            "If the speaker mixes languages (e.g., Kannada + English or Hindi + English), set 'language' to whichever language has the majority of spoken words. "
             "Domain context: The audio is about Karnataka APMC agricultural markets and commodities (vegetables, fruits, flowers, grains). "
-            "Always normalize commodity and market names to their standard, dictionary-correct spelling in Kannada or Telugu rather than phonetic approximations (for example: ಬದನೆಕಾಯಿ for Brinjal—not ಬಡನೇಕಾಯಿ, ಈರುಳ್ಳಿ for Onion, ಟೊಮೆಟೊ for Tomato, ಬೆಂಡೆಕಾಯಿ for Ladies Finger, ಆಲೂಗಡ್ಡೆ for Potato, ಮಲ್ಲಿಗೆ for Jasmine, ವಂಕಾಯ/వంకಾಯ in Telugu). "
+            "Always normalize commodity and market names to their standard, dictionary-correct spelling in the detected language rather than phonetic approximations (for example: ಬದನೆಕಾಯಿ for Brinjal in Kannada, ಈರುಳ್ಳಿ for Onion, ಟೊಮೆಟೊ for Tomato, ಬೆಂಡೆಕಾಯಿ for Ladies Finger, ಆಲೂಗಡ್ಡೆ for Potato, ಮಲ್ಲಿಗೆ for Jasmine, వంకాయ in Telugu). "
             "Strict script rule:\n"
-            "- If 'language' is 'kn', write 'transcript' strictly in Kannada script (ಕನ್ನಡ ಲಿಪಿ) — common English loanwords (like APMC, tomato, table) may stay in Kannada script or English letters, never Devanagari.\n"
-            "- If 'language' is 'te', write 'transcript' strictly in Telugu script (తెలుగు లిపి) — never Devanagari.\n"
+            "- If 'language' is 'kn', write 'transcript' strictly in Kannada script (ಕನ್ನಡ ಲಿಪಿ).\n"
+            "- If 'language' is 'te', write 'transcript' strictly in Telugu script (తెలుగు లిపి).\n"
+            "- If 'language' is 'ta', write 'transcript' strictly in Tamil script (தமிழ் எழுத்து).\n"
+            "- If 'language' is 'hi', write 'transcript' strictly in Devanagari/Hindi script (देवनागरी).\n"
+            "- If 'language' is 'ml', write 'transcript' strictly in Malayalam script (മലയാളം ലിപി).\n"
             "- If 'language' is 'en', write 'transcript' strictly in English (Latin script).\n"
             "Return ONLY a valid JSON object (no markdown fences or extra text) with keys:\n"
             '- "transcript": string\n'
-            '- "language": "en" | "kn" | "te"'
+            '- "language": "en" | "kn" | "te" | "ta" | "hi" | "ml"'
         )
 
         response = client.models.generate_content(
@@ -607,7 +610,7 @@ def transcribe_audio(audio_bytes: bytes, mime_type: str) -> Dict[str, str]:
             parsed = json.loads(match.group(0))
             transcript = str(parsed.get("transcript", ""))
             language = str(parsed.get("language", "en")).lower()
-            if language not in ("en", "kn", "te"):
+            if language not in ("en", "kn", "te", "ta", "hi", "ml"):
                 language = "en"
             return {"transcript": transcript, "language": language}
 
