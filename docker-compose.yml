@@ -57,21 +57,15 @@ services:
     command: python -m app.worker
 
   frontend:
-    build:
-      context: ./frontend
-      dockerfile: Dockerfile
-    container_name: agri_frontend
-    restart: always
-    ports:
-      - "127.0.0.1:5173:5173"
-    volumes:
-      - ./frontend:/app
-      - /app/node_modules
-    environment:
-      - VITE_API_BASE_URL=http://backend:8000
-    depends_on:
-      - backend
-    command: npm run dev -- --host 0.0.0.0
+      build:
+        context: ./frontend
+        dockerfile: Dockerfile
+      container_name: agri_frontend
+      restart: always
+      ports:
+        - "127.0.0.1:5173:80"
+      depends_on:
+        - backend
 
 volumes:
   postgres_data:
